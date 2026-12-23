@@ -38,7 +38,7 @@ namespace InstallKit
             var errors = new List<ValidationError>();
             var context = plan.Context;
 
-            if (plan.Msis.Count == 0 && plan.Bundles.Count == 0)
+            if (plan.Msis.Count == 0 && plan.Bundles.Count == 0 && plan.LinuxPackages.Count == 0)
                 errors.Add(new ValidationError("IK100", "The installer plan is empty. Add at least one plan.Msi(...) or plan.Bundle(...)."));
 
             var upgradeCodes = new Dictionary<Guid, string>();

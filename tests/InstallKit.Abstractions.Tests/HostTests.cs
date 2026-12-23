@@ -6,7 +6,7 @@ namespace InstallKit.Tests;
 
 public class HostTests
 {
-    sealed class FakeEngine : IInstallerEngine
+    sealed class FakeEngine : IWindowsEngine
     {
         public List<string> Calls { get; } = new();
 

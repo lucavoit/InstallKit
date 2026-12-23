@@ -9,6 +9,8 @@ namespace InstallKit
         readonly List<MsiDefinition> msis = new List<MsiDefinition>();
         readonly List<BundleDefinition> bundles = new List<BundleDefinition>();
 
+        readonly List<LinuxPackageDefinition> linuxPackages = new List<LinuxPackageDefinition>();
+
         public InstallerPlan(InstallerContext context) => Context = context;
 
         public InstallerContext Context { get; }
@@ -16,6 +18,16 @@ namespace InstallKit
         public IReadOnlyList<MsiDefinition> Msis => msis;
 
         public IReadOnlyList<BundleDefinition> Bundles => bundles;
+
+        public IReadOnlyList<LinuxPackageDefinition> LinuxPackages => linuxPackages;
+
+        /// <summary>Adds a Linux package, built once per format.</summary>
+        public LinuxPackageDefinition Linux(LinuxPackageBuilder builder)
+        {
+            var package = (builder ?? throw new ArgumentNullException(nameof(builder))).Build();
+            linuxPackages.Add(package);
+            return package;
+        }
 
         /// <summary>Signs every built MSI and bundle with your own signer (overrides InstallKitSignCommand).</summary>
         public InstallerPlan UseSigner(IFileSigner signer)

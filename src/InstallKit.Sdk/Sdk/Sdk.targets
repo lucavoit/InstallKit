@@ -9,10 +9,12 @@
   -->
   <PropertyGroup>
     <InstallKitEngine Condition="'$(InstallKitEngine)' == ''">WixSharp</InstallKitEngine>
-    <TargetFramework Condition="'$(TargetFramework)' == '' and '$(InstallKitEngine)' == 'WixSharp'">net48</TargetFramework>
-    <TargetFramework Condition="'$(TargetFramework)' == '' and '$(InstallKitEngine)' == 'WixSharpCore'">net10.0-windows</TargetFramework>
+    <_InstallKitEngines>;$(InstallKitEngine.Replace(' ', ''));</_InstallKitEngines>
+    <TargetFramework Condition="'$(TargetFramework)' == '' and $(_InstallKitEngines.Contains(';WixSharp;'))">net48</TargetFramework>
+    <TargetFramework Condition="'$(TargetFramework)' == '' and $(_InstallKitEngines.Contains(';WixSharpCore;'))">net10.0-windows</TargetFramework>
+    <TargetFramework Condition="'$(TargetFramework)' == ''">net10.0</TargetFramework>
     <!-- Lets installer code adapt with #if INSTALLKIT_ENGINE_WIXSHARPCORE. -->
-    <DefineConstants>$(DefineConstants);INSTALLKIT_ENGINE_$(InstallKitEngine.ToUpperInvariant())</DefineConstants>
+    <DefineConstants>$(DefineConstants);INSTALLKIT_ENGINE_$(InstallKitEngine.Replace(' ', '').ToUpperInvariant().Replace(';', ';INSTALLKIT_ENGINE_'))</DefineConstants>
   </PropertyGroup>
 
   <PropertyGroup Condition="'$(InstallKitUseWpf)' == 'true'">
