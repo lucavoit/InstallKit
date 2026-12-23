@@ -53,6 +53,9 @@ namespace InstallKit
         /// <summary>System packages the app needs besides those the engine adds for .NET and Avalonia.</summary>
         public IList<LinuxDependency> Dependencies { get; set; } = new List<LinuxDependency>();
 
+        /// <summary>Commands besides that of <see cref="MainExecutable"/>, which is named after the package.</summary>
+        public IList<LinuxCommand> Commands { get; set; } = new List<LinuxCommand>();
+
         LinuxPackageDefinition? mainPackage;
         IReadOnlyList<string> suggestedPackages = new string[0];
 
@@ -69,7 +72,7 @@ namespace InstallKit
         /// <summary>
         /// The packages to build: the main one with every feature that is installed by default, then one for each other feature.
         /// </summary>
-        internal IReadOnlyList<LinuxPackageDefinition> Split()
+        internal IReadOnlyList<LinuxPackageDefinition> Split(InstallerContext context)
         {
             var separate = Features.Where(f => !f.InstalledByDefault).ToList();
             if (separate.Count == 0)
@@ -91,12 +94,34 @@ namespace InstallKit
                 Payloads = Payloads.Where(p => In(p, feature)).ToList(),
                 mainPackage = main,
             }));
+            // A command belongs to the package that has its program.
+            foreach (var package in packages)
+            {
+                var files = new HashSet<string>(package.Payloads.SelectMany(p => InstallerValidator.LinuxFiles(p, context)).Select(f => f.Key), StringComparer.Ordinal);
+                package.Commands = Commands.Where(c => files.Contains(c.Executable)).ToList();
+            }
             main.suggestedPackages = packages.Skip(1).Select(p => p.ResolvedPackageName).ToList();
             return packages;
         }
 
         /// <summary><see cref="MainExecutable"/> below the install folder, with forward slashes, or <c>null</c>.</summary>
         public string? InstalledMainExecutable => string.IsNullOrWhiteSpace(MainExecutable) ? null : MainExecutable!.Replace('\\', '/').TrimStart('/');
+    }
+
+    /// <summary>A command in <c>/usr/bin</c> that starts a program of the app.</summary>
+    public sealed class LinuxCommand
+    {
+        public LinuxCommand(string name, string executable)
+        {
+            Name = name;
+            Executable = executable.Replace('\\', '/').TrimStart('/');
+        }
+
+        /// <summary>What users type, for example <c>my-tool</c>.</summary>
+        public string Name { get; }
+
+        /// <summary>The program below the install folder, for example <c>tools/my-tool</c>.</summary>
+        public string Executable { get; }
     }
 
     /// <summary>A package of the Linux distribution. Names differ between formats, for example <c>libfoo1</c> and <c>foo-libs</c>.</summary>
@@ -125,6 +150,15 @@ namespace InstallKit
         public LinuxPackageBuilder WithDependency(LinuxFormat format, string packageName)
         {
             MsiBuilder.ListOf(Dependencies, WithDependencies).Add(new LinuxDependency(format, packageName));
+            return this;
+        }
+
+        /// <summary>Lets users start another program of the app by typing its name. The main executable already has a command, named after the package.</summary>
+        /// <param name="name">What users type, for example <c>my-tool</c>.</param>
+        /// <param name="executable">The program below the install folder, for example <c>tools/my-tool</c>. It can be in an optional feature.</param>
+        public LinuxPackageBuilder WithCommand(string name, string executable)
+        {
+            MsiBuilder.ListOf(Commands, WithCommands).Add(new LinuxCommand(name, executable));
             return this;
         }
 

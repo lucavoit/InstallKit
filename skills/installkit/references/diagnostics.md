@@ -134,6 +134,8 @@ Every message has the form `InstallKit : error IKxxx: ...` (or `warning`), so it
 | `IK405` | error | …: '…' is not a usable package name |
 | `IK406` | error | … has file associations or URL protocols but no main executable to open them |
 | `IK407` | error | …: '…' is in both '…' and '…' (a Linux feature package has a file of another one; give the feature its own folder) |
+| `IK408` | error | …: '…' is not a usable command name, or the command is defined more than once |
+| `IK409` | error | …: the program '…' of the command '…' is not in any payload |
 
 ## Internal
 

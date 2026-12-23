@@ -153,6 +153,7 @@ public class NfpmEngineTests : IDisposable
         var debs = Build("1.2.3-rc1", p => p.WithFormats(LinuxFormat.Deb)
             .Feature("Guide", null, f => f.Directory(Folder("guide", [1]), "guide"))
             .Feature("Sample files", "Things to try", f => f.Directory(Folder("samples", [1]), "samples"), installedByDefault: false)
+            .WithCommand("my-helper", "helper").WithCommand("my-worker", "worker/worker.file")
             .Feature("Worker", null, f => f.Directory(Folder("worker", [0x7F, (byte)'E', (byte)'L', (byte)'F']), "worker"), installedByDefault: false));
 
         Assert.Equal(["my-app_1.2.3-rc1_amd64.deb", "my-app-sample-files_1.2.3-rc1_amd64.deb", "my-app-worker_1.2.3-rc1_amd64.deb"], debs.Select(Path.GetFileName));
@@ -160,12 +161,30 @@ public class NfpmEngineTests : IDisposable
         var main = Read(debs[0], "data.tar.gz").Keys;
         Assert.Contains("/usr/lib/my-app/guide/guide.file", main);
         Assert.DoesNotContain("/usr/lib/my-app/samples/samples.file", main);
+        Assert.Equal("../lib/my-app/helper", Read(debs[0], "data.tar.gz")["/usr/bin/my-helper"].Link);
+        Assert.DoesNotContain("/usr/bin/my-worker", main);
+        Assert.Equal("../lib/my-app/worker/worker.file", Read(debs[2], "data.tar.gz")["/usr/bin/my-worker"].Link);
         Assert.Contains("Suggests: my-app-sample-files, my-app-worker\n", Control(debs[0]));
 
         Assert.Equal(["/usr/lib/my-app/samples/samples.file"], Read(debs[1], "data.tar.gz").Where(f => f.Value.Type == TarEntryType.RegularFile).Select(f => f.Key));
         Assert.Contains("Depends: my-app (= 1.2.3~rc1-1)\n", Control(debs[1])); // nothing to run, so no libraries
         Assert.Contains("Description: Things to try\n", Control(debs[1]));
         Assert.Contains("Depends: my-app (= 1.2.3~rc1-1), ca-certificates, libc6", Control(debs[2]));
+    }
+
+    [Theory]
+    [InlineData("my-app", "helper", "IK408")] // the command of the main executable
+    [InlineData("../evil", "helper", "IK408")]
+    [InlineData("tool", "Helper", "IK409")]
+    public void A_wrong_command_is_an_error(string name, string executable, string code) =>
+        Assert.Contains(code, Assert.Throws<InstallerValidationException>(() => BuildDeb(configure: p => p.WithCommand(name, executable))).Message);
+
+    [Fact]
+    public void A_command_makes_its_program_executable()
+    {
+        var files = Read(BuildDeb(configure: p => p.WithCommand("tool", "data/a [1] {x}.txt")), "data.tar.gz");
+        Assert.Equal("../lib/my-app/data/a [1] {x}.txt", files["/usr/bin/tool"].Link);
+        Assert.Equal((UnixFileMode)0b111_101_101, files["/usr/lib/my-app/data/a [1] {x}.txt"].Mode);
     }
 
     [Fact]

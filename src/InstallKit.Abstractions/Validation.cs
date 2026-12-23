@@ -245,6 +245,7 @@ namespace InstallKit
 
             CheckFeatures(errors, package.Features, package.Payloads, label);
             CheckFeaturePackages(errors, package, context, label);
+            CheckCommands(errors, package, context, label);
 
             if (executable == null && (package.FileAssociations.Count > 0 || package.UrlProtocols.Count > 0))
                 errors.Add(new ValidationError("IK406", $"{label} has file associations or URL protocols but no main executable to open them."));
@@ -263,10 +264,31 @@ namespace InstallKit
             }
         }
 
+        static void CheckCommands(List<ValidationError> errors, LinuxPackageDefinition package, InstallerContext context, string label)
+        {
+            if (package.Commands.Count == 0)
+                return;
+
+            var files = new HashSet<string>(package.Payloads.SelectMany(p => LinuxFiles(p, context)).Select(f => f.Key), StringComparer.Ordinal);
+            var names = new HashSet<string>(StringComparer.Ordinal);
+            if (package.InstalledMainExecutable != null)
+                names.Add(package.ResolvedPackageName);
+
+            foreach (var command in package.Commands)
+            {
+                if (!System.Text.RegularExpressions.Regex.IsMatch(command.Name, @"^[A-Za-z0-9][A-Za-z0-9._+-]*\z"))
+                    errors.Add(new ValidationError("IK408", $"{label}: '{command.Name}' is not a usable command name. Use letters, digits, '.', '_', '+' and '-', starting with a letter or digit."));
+                else if (!names.Add(command.Name))
+                    errors.Add(new ValidationError("IK408", $"{label}: the command '{command.Name}' is defined more than once. The main executable already has the command '{package.ResolvedPackageName}'."));
+                if (!files.Contains(command.Executable))
+                    errors.Add(new ValidationError("IK409", $"{label}: the program '{command.Executable}' of the command '{command.Name}' is not in any payload. Write its path below the install folder. Linux file names are case sensitive and have no .exe."));
+            }
+        }
+
         /// <summary>Features that become packages: usable names, not the main executable, and no file that another package has too.</summary>
         static void CheckFeaturePackages(List<ValidationError> errors, LinuxPackageDefinition package, InstallerContext context, string label)
         {
-            var packages = package.Split();
+            var packages = package.Split(context);
             if (packages.Count == 1)
                 return;
 

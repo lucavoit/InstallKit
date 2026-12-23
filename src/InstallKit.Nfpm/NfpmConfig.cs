@@ -30,11 +30,13 @@ namespace InstallKit.Nfpm
             foreach (var directory in files.SelectMany(f => Parents(root + "/" + f.Key)).Where(d => d.StartsWith(root, StringComparison.Ordinal)).Distinct().OrderBy(d => d, StringComparer.Ordinal))
                 contents.Add($"{{\"dst\": {Text(directory)}, \"type\": \"dir\", \"file_info\": {{\"mode\": {Executable}}}}}");
             foreach (var file in files)
-                contents.Add(FileEntry(file.Value, root + "/" + file.Key, file.Key == package.InstalledMainExecutable || IsProgram(file.Value) ? Executable : Regular));
+                contents.Add(FileEntry(file.Value, root + "/" + file.Key, file.Key == package.InstalledMainExecutable || package.Commands.Any(c => c.Executable == file.Key) || IsProgram(file.Value) ? Executable : Regular));
 
+            foreach (var command in package.Commands)
+                contents.Add(CommandEntry(command.Name, root, command.Executable));
             if (package.InstalledMainExecutable != null)
             {
-                contents.Add($"{{\"src\": {Text($"../lib/{name}/{package.InstalledMainExecutable}")}, \"dst\": {Text("/usr/bin/" + name)}, \"type\": \"symlink\"}}");
+                contents.Add(CommandEntry(name, root, package.InstalledMainExecutable));
                 if (package.MenuShortcut || package.FileAssociations.Count > 0 || package.UrlProtocols.Count > 0)
                     contents.Add(FileEntry(Write(workDirectory, name + ".desktop", DesktopEntry(package)), $"/usr/share/applications/{name}.desktop", Regular));
                 if (package.FileAssociations.Count > 0)
@@ -188,6 +190,9 @@ namespace InstallKit.Nfpm
             File.WriteAllText(path, text, new UTF8Encoding(false));
             return path;
         }
+
+        static string CommandEntry(string name, string root, string executable) =>
+            $"{{\"src\": {Text($"..{root.Substring("/usr".Length)}/{executable}")}, \"dst\": {Text("/usr/bin/" + name)}, \"type\": \"symlink\"}}";
 
         static string FileEntry(string source, string destination, int mode) =>
             $"{{\"src\": {Text(source.Replace(Path.DirectorySeparatorChar, '/'))}, \"dst\": {Text(destination)}, \"file_info\": {{\"mode\": {mode}}}}}";

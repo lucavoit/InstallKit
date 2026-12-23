@@ -57,6 +57,7 @@ On the command line a list needs `%3B` instead of `;`: `-p:InstallKitEngine=WixS
 | `/usr/share/pixmaps/my-app.png` | The icon |
 
 - **Package name:** the app name in lower case with dashes. Change it with `.Linux(l => l.WithPackageName("..."))`.
+- **More commands:** `.Linux(l => l.WithCommand("my-tool", "tools/my-tool"))` lets users type `my-tool` to start another program of the app. The second value is its path below the install folder. If the program is in an optional feature, the command comes with that feature's package. On Windows, use `.Windows(w => w.Machine(m => m.PathEntry("[INSTALLDIR]tools")))`.
 - **Version:** `1.2.3-rc1` becomes `1.2.3~rc1`, which sorts before `1.2.3`, so testers get the release as an upgrade. Without a Windows engine, the MSI version limits don't apply.
 - **Dependencies:** the libraries .NET needs are added, and those of Avalonia when the app uses it. Add your own per format, because names differ: `.WithDependency(LinuxFormat.Deb, "libsecret-1-0").WithDependency(LinuxFormat.Rpm, "libsecret")`. The `.rpm` uses Fedora and RHEL names, which can differ on openSUSE.
 
