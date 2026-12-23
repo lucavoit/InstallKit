@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Installs the HelloDesktop sample package, starts the app on a virtual display, uninstalls it and checks each step.
-# Needs root, Xvfb, xprop, xwininfo, desktop-file-validate and xdg-mime. Used by CI on Ubuntu (.deb) and Fedora (.rpm).
+# Needs root, Xvfb, xprop, xwininfo, desktop-file-validate and gio. Used by CI on Ubuntu (.deb) and Fedora (.rpm).
 #
 #   qa/linux/check-package.sh path/to/hello-desktop_1.2.3_amd64.deb
 set -euo pipefail
@@ -17,8 +17,9 @@ esac
 [ -f /usr/share/pixmaps/hello-desktop.png ] || fail "the icon is missing"
 desktop-file-validate /usr/share/applications/hello-desktop.desktop
 
-touch /tmp/test.hello
-type=$(xdg-mime query filetype /tmp/test.hello)
+echo hello > /tmp/test.hello
+# gio reads the MIME database itself; xdg-mime needs a helper program that a minimal Fedora doesn't have.
+type=$(gio info -a standard::content-type /tmp/test.hello | sed -n 's/^ *standard::content-type: //p')
 [ "$type" = "application/x-hello-desktop-hello" ] || fail ".hello files have the type '$type'"
 
 export DISPLAY=:77

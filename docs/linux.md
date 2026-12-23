@@ -66,7 +66,7 @@ Systemd services, install and uninstall scripts, Arm64, package signing (`Instal
 
 ## nFPM
 
-The engine runs [nFPM](https://nfpm.goreleaser.com/) (MIT licence). The `InstallKit.Nfpm` package brings a pinned copy, so there is nothing to install. Set the environment variable `INSTALLKIT_NFPM_PATH` to use your own. The generated config stays in `obj/.../installkit/nfpm/` for review.
+The engine runs [nFPM](https://nfpm.goreleaser.com/) (MIT licence). The `InstallKit.Nfpm` package brings a pinned copy, with the licences of everything in it under `tools/`, so there is nothing to install. Set the environment variable `INSTALLKIT_NFPM_PATH` to use your own. The generated config stays in `obj/.../installkit/nfpm/` for review.
 
 ---
 ← [Engines](engines.md) · [Docs index](README.md) · [WiX version and licence](wix-licence.md) →

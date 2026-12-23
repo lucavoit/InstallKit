@@ -13,7 +13,7 @@
     <SymbolPackageFormat>snupkg</SymbolPackageFormat>
   </PropertyGroup>
 
-  <!-- To update: change the version and take the hashes from checksums.txt of the nfpm release. -->
+  <!-- To update: change the version and take the hashes from checksums.txt of the nfpm release, then build and run update-notices.py. -->
   <PropertyGroup>
     <NfpmVersion>2.49.2</NfpmVersion>
     <NfpmDir>$(MSBuildThisFileDirectory)obj/nfpm/$(NfpmVersion)/</NfpmDir>
@@ -40,7 +40,8 @@
   <ItemGroup>
     <None Include="$(NfpmDir)win-x64/nfpm.exe" Pack="true" PackagePath="tools/win-x64/" Visible="false" />
     <None Include="$(NfpmDir)linux-x64/nfpm" Pack="true" PackagePath="tools/linux-x64/" Visible="false" />
-    <None Include="$(NfpmDir)linux-x64/LICENSE.md" Pack="true" PackagePath="tools/" Visible="false" />
+    <!-- The licences of nfpm and the Go modules inside it. The name has the version, so packing fails until it is updated too. -->
+    <None Include="nfpm-$(NfpmVersion)-notices.txt" Pack="true" PackagePath="tools/" />
     <None Include="build/InstallKit.Nfpm.targets" Pack="true" PackagePath="build/" />
   </ItemGroup>
 
