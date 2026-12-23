@@ -2,16 +2,17 @@
   <!--
     Set here (not in Sdk.props) so the project body can choose; must precede the .NET SDK targets.
 
-    InstallKitEngine:
+    InstallKitEngine (one engine, or a list such as WixSharp;Nfpm):
       WixSharp      WixSharp v2 on .NET Framework 4.8 (default, all features)
       WixSharpCore  WixSharp.Core on .NET 10 (preview: no install events, no modern UI yet)
-    An installer project uses exactly one engine, so a build agent needs just the .NET SDK on Windows.
+      Nfpm          nFPM: Linux .deb and .rpm packages, on Windows or Linux
+    At most one of the WixSharp engines. It decides the target framework, because the installer program runs inside its process.
   -->
   <PropertyGroup>
     <InstallKitEngine Condition="'$(InstallKitEngine)' == ''">WixSharp</InstallKitEngine>
     <_InstallKitEngines>;$(InstallKitEngine.Replace(' ', ''));</_InstallKitEngines>
     <_InstallKitWindows Condition="$(_InstallKitEngines.Contains(';WixSharp;')) or $(_InstallKitEngines.Contains(';WixSharpCore;'))">true</_InstallKitWindows>
-    <_InstallKitLinux Condition="$(_InstallKitEngines.Contains(';Nfpm;')) or $(_InstallKitEngines.Contains(';PupNet;'))">true</_InstallKitLinux>
+    <_InstallKitLinux Condition="$(_InstallKitEngines.Contains(';Nfpm;'))">true</_InstallKitLinux>
     <TargetFramework Condition="'$(TargetFramework)' == '' and $(_InstallKitEngines.Contains(';WixSharp;'))">net48</TargetFramework>
     <TargetFramework Condition="'$(TargetFramework)' == '' and $(_InstallKitEngines.Contains(';WixSharpCore;'))">net10.0-windows</TargetFramework>
     <TargetFramework Condition="'$(TargetFramework)' == ''">net10.0</TargetFramework>
@@ -53,7 +54,7 @@
   </PropertyGroup>
 
   <!-- Engine wiring: package (default) or project references when developing InstallKit itself. -->
-  <ItemGroup Condition="'$(InstallKitEngine)' == 'WixSharp'">
+  <ItemGroup Condition="$(_InstallKitEngines.Contains(';WixSharp;'))">
     <AssemblyAttribute Include="InstallKit.InstallerEngineAttribute">
       <_Parameter1>InstallKit.WixSharp.WixSharpEngine, InstallKit.WixSharp</_Parameter1>
     </AssemblyAttribute>
@@ -61,16 +62,25 @@
     <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" Version="1.0.3" PrivateAssets="all" />
   </ItemGroup>
 
-  <ItemGroup Condition="'$(InstallKitEngine)' == 'WixSharpCore'">
+  <ItemGroup Condition="$(_InstallKitEngines.Contains(';WixSharpCore;'))">
     <AssemblyAttribute Include="InstallKit.InstallerEngineAttribute">
       <_Parameter1>InstallKit.WixSharp.WixSharpEngine, InstallKit.WixSharp.Core</_Parameter1>
     </AssemblyAttribute>
     <PackageReference Include="InstallKit.WixSharp.Core" Version="$(InstallKitSdkVersion)" Condition="'$(InstallKitUseProjectReferences)' != 'true'" />
   </ItemGroup>
 
+  <ItemGroup Condition="$(_InstallKitEngines.Contains(';Nfpm;'))">
+    <AssemblyAttribute Include="InstallKit.InstallerEngineAttribute">
+      <_Parameter1>InstallKit.Nfpm.NfpmEngine, InstallKit.Nfpm</_Parameter1>
+    </AssemblyAttribute>
+    <PackageReference Include="InstallKit.Nfpm" Version="$(InstallKitSdkVersion)" Condition="'$(InstallKitUseProjectReferences)' != 'true'" />
+  </ItemGroup>
+
   <Target Name="_InstallKitCheckEngine" BeforeTargets="CoreCompile">
-    <Error Code="IK005" Condition="'$(InstallKitEngine)' != 'WixSharp' and '$(InstallKitEngine)' != 'WixSharpCore'"
-           Text="Unknown InstallKitEngine '$(InstallKitEngine)'. Use WixSharp or WixSharpCore." />
+    <Error Code="IK005" Condition="!$([System.Text.RegularExpressions.Regex]::IsMatch('$(_InstallKitEngines)', '^;+((WixSharp|WixSharpCore|Nfpm);+)+$'))"
+           Text="Unknown InstallKitEngine '$(InstallKitEngine)'. Use WixSharp, WixSharpCore, Nfpm, or a list such as WixSharp;Nfpm." />
+    <Error Code="IK006" Condition="$(_InstallKitEngines.Contains(';WixSharp;')) and $(_InstallKitEngines.Contains(';WixSharpCore;'))"
+           Text="InstallKitEngine '$(InstallKitEngine)' lists both WixSharp engines. They build the same MSIs, so choose one." />
   </Target>
 
   <!--
@@ -263,10 +273,10 @@
     <Touch Files="$(InstallKitIntermediateDir)toolrestore.stamp" AlwaysCreate="true" />
   </Target>
 
-  <Target Name="InstallKitRestoreTools" Condition="'$(InstallKitRestoreTools)' == 'true'" DependsOnTargets="InstallKitResolveWix;_InstallKitRestoreToolsOnce" />
+  <Target Name="InstallKitRestoreTools" Condition="'$(InstallKitRestoreTools)' == 'true' and '$(_InstallKitWindows)' == 'true'" DependsOnTargets="InstallKitResolveWix;_InstallKitRestoreToolsOnce" />
 
   <!-- Fails early, before payloads are published, when the version cannot be an MSI version (major, minor up to 255, build up to 65535). -->
-  <Target Name="_InstallKitCheckVersion">
+  <Target Name="_InstallKitCheckVersion" Condition="'$(_InstallKitWindows)' == 'true'">
     <PropertyGroup>
       <_IkVersionMatch>$([System.Text.RegularExpressions.Regex]::Match('$(InstallKitVersion)', '^v?(\d{1,15})(?:\.(\d{1,15}))?(?:\.(\d{1,15}))?'))</_IkVersionMatch>
       <_IkMajor Condition="'$(_IkVersionMatch)' != ''">$([System.Text.RegularExpressions.Regex]::Match('$(_IkVersionMatch)', '^v?(\d+)').Groups[1].Value)</_IkMajor>
@@ -328,8 +338,8 @@
           Condition="'$(InstallKitBuildOnBuild)' == 'true' and '$(DesignTimeBuild)' != 'true'"
           DependsOnTargets="_InstallKitCheckVersion;InstallKitRestoreTools;InstallKitPublishPayloads">
 
-    <Error Code="IK003" Condition="'$(OS)' != 'Windows_NT'"
-           Text="Building MSIs needs Windows (WiX and the WixSharp engine run on .NET Framework). Build on a Windows machine or agent, or do not enable InstallKitBuildOnBuild on this machine." />
+    <Error Code="IK003" Condition="'$(_InstallKitWindows)' == 'true' and '$(OS)' != 'Windows_NT'"
+           Text="Building MSIs needs Windows (WiX and the WixSharp engine run on .NET Framework). Build on a Windows machine or agent, or do not enable InstallKitBuildOnBuild on this machine. To build only the Linux packages here, pass -p:InstallKitEngine=Nfpm." />
 
     <Error Code="IK004"
            Condition="'$(_InstallKitWixMajor)' != '' and $(_InstallKitWixMajor) &gt;= 7 and '$(InstallKitAcceptWixEula)' == ''"
@@ -342,6 +352,7 @@
 
     <ItemGroup>
       <_InstallKitEnv Include="INSTALLKIT_VERSION=$(InstallKitVersion)" />
+      <_InstallKitEnv Include="INSTALLKIT_BUILDS_MSI=false" Condition="'$(_InstallKitWindows)' != 'true'" />
       <_InstallKitEnv Include="INSTALLKIT_OUTPUT_DIR=$(InstallKitOutputDir)" />
       <_InstallKitEnv Include="INSTALLKIT_INTERMEDIATE_DIR=$(InstallKitIntermediateDir)" />
       <_InstallKitEnv Include="INSTALLKIT_CONFIGURATION=$(Configuration)" />

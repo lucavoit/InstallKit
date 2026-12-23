@@ -8,7 +8,7 @@ namespace InstallKit
     public static class ProductVersion
     {
         /// <summary>
-        /// The pre-release or build metadata suffix of a version (<c>-rc1</c>, <c>+sha</c>) that <see cref="TryParse"/> drops,
+        /// The pre-release or build metadata suffix of a version (<c>-rc1</c>, <c>+sha</c>) that <see cref="TryParse(string, out Version, out string)"/> drops,
         /// or <c>null</c> when there is none.
         /// </summary>
         public static string? GetDroppedSuffix(string? value)
@@ -25,7 +25,10 @@ namespace InstallKit
         /// Parses and validates a version. Pre-release and build metadata suffixes are dropped.
         /// MSI only compares the first three fields: major and minor must be at most 255, build at most 65535.
         /// </summary>
-        public static bool TryParse(string? value, out Version version, out string? error)
+        public static bool TryParse(string? value, out Version version, out string? error) => TryParse(value, msiLimits: true, out version, out error);
+
+        /// <summary>Parses a version, with or without the size limits of MSI. Linux packages do not have them.</summary>
+        internal static bool TryParse(string? value, bool msiLimits, out Version version, out string? error)
         {
             version = new Version(1, 0, 0);
             error = null;
@@ -53,7 +56,7 @@ namespace InstallKit
             var build = parsed.Build < 0 ? 0 : parsed.Build;
             var revision = parsed.Revision < 0 ? 0 : parsed.Revision;
 
-            if (parsed.Major > 255 || parsed.Minor > 255 || build > 65535)
+            if (msiLimits && (parsed.Major > 255 || parsed.Minor > 255 || build > 65535))
             {
                 error = $"'{value}' cannot be used as an MSI version: major and minor must be at most 255 and build at most 65535. " +
                         "Date-based build numbers such as 20241114 do not fit; map them into the build field instead.";

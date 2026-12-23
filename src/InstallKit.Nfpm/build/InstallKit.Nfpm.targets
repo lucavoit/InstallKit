@@ -1,0 +1,9 @@
+<Project>
+  <!-- Copies the nfpm program for this build machine next to the installer program, where NfpmEngine looks for it. -->
+  <ItemGroup>
+    <None Include="$(MSBuildThisFileDirectory)../tools/win-x64/nfpm.exe" Condition="'$(OS)' == 'Windows_NT'"
+          Link="nfpm/nfpm.exe" CopyToOutputDirectory="PreserveNewest" Visible="false" />
+    <None Include="$(MSBuildThisFileDirectory)../tools/linux-x64/nfpm" Condition="'$(OS)' != 'Windows_NT'"
+          Link="nfpm/nfpm" CopyToOutputDirectory="PreserveNewest" Visible="false" />
+  </ItemGroup>
+</Project>

@@ -59,11 +59,11 @@ public class MultiEngineTests
     [Fact] public void A_contact_is_only_needed_for_linux()
     {
         InstallerHost.Build(Plan(contact: false), new Wix());
-        Assert.Contains("IK124", Assert.Throws<InstallerValidationException>(() => InstallerHost.Build(Plan(contact: false), Nfpm)).Message);
+        Assert.Contains("IK402", Assert.Throws<InstallerValidationException>(() => InstallerHost.Build(Plan(contact: false), Nfpm)).Message);
     }
     [Fact] public void A_format_without_an_engine_is_an_error()
     {
         var plan = Plan(); plan.Linux(LinuxPackageBuilder.Create("Other").WithFormats(LinuxFormat.Flatpak));
-        Assert.Contains("IK203", Assert.Throws<InstallerValidationException>(() => InstallerHost.Build(plan, new Wix(), Nfpm)).Message);
+        Assert.Contains("IK401", Assert.Throws<InstallerValidationException>(() => InstallerHost.Build(plan, new Wix(), Nfpm)).Message);
     }
 }

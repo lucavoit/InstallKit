@@ -144,11 +144,11 @@ namespace InstallKit
 
             var png = File.ReadAllBytes(pngFile);
             if (png.Length < 24 || png[0] != 0x89 || png[1] != 'P')
-                throw new InstallerValidationException(new[] { new ValidationError("IK123", $"The icon '{pngFile}' is not a PNG file.") });
+                throw new InstallerValidationException(new[] { new ValidationError("IK403", $"The icon '{pngFile}' is not a PNG file.") });
             int Size(int offset) => (png[offset] << 24) | (png[offset + 1] << 16) | (png[offset + 2] << 8) | png[offset + 3];
             int width = Size(16), height = Size(20);
             if (width > 256 || height > 256)
-                throw new InstallerValidationException(new[] { new ValidationError("IK123", $"The icon '{pngFile}' is {width}x{height}. Use a .png of at most 256x256.") });
+                throw new InstallerValidationException(new[] { new ValidationError("IK403", $"The icon '{pngFile}' is {width}x{height}. Use a .png of at most 256x256.") });
 
             Directory.CreateDirectory(directory);
             var path = Path.Combine(directory, Path.GetFileNameWithoutExtension(pngFile) + ".ico");

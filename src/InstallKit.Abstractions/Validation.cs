@@ -110,13 +110,7 @@ namespace InstallKit
             }
 
             foreach (var package in plan.LinuxPackages)
-            {
-                var label = $"Linux package '{package.Name}'";
-                if (string.IsNullOrWhiteSpace(package.Maintainer))
-                    errors.Add(new ValidationError("IK124", $"{label} has no contact, which Linux packages require. Add an email address, for example .WithPublisher(\"Contoso\", \"support@contoso.com\")."));
-                foreach (var payload in package.Payloads.Where(p => ResolvePayload(p, context, "linux-x64") == null))
-                    errors.Add(new ValidationError("IK111", $"{label} uses payload '{payload.PayloadName}', but the project has no <InstallerPayload> with that name that was published for Linux."));
-            }
+                CheckLinuxPackage(errors, package, context);
 
             foreach (var bundle in plan.Bundles)
             {
@@ -216,6 +210,54 @@ namespace InstallKit
             }
 
             return null;
+        }
+
+        static void CheckLinuxPackage(List<ValidationError> errors, LinuxPackageDefinition package, InstallerContext context)
+        {
+            var label = $"Linux package '{package.Name}'";
+
+            if (!System.Text.RegularExpressions.Regex.IsMatch(package.ResolvedPackageName, "^[a-z0-9][a-z0-9+.-]+$"))
+                errors.Add(new ValidationError("IK405", $"{label}: '{package.ResolvedPackageName}' is not a usable package name. Set one with .WithPackageName(\"my-app\"): lower case letters, digits, '+', '-' and '.', at least two characters."));
+
+            if (string.IsNullOrWhiteSpace(package.Maintainer))
+                errors.Add(new ValidationError("IK402", $"{label} has no contact, which Linux packages require. Add an email address, for example .WithPublisher(\"Contoso\", \"support@contoso.com\")."));
+
+            if (package.Payloads.Count == 0)
+                errors.Add(new ValidationError("IK110", $"{label} has no files. Add .Content(c => c.Payload(\"MyApp\"))."));
+
+            var directories = new List<(string Target, string Source)>();
+            foreach (var payload in package.Payloads)
+            {
+                var directory = ResolvePayload(payload, context, "linux-x64");
+                if (directory == null)
+                    errors.Add(new ValidationError("IK111", $"{label} uses payload '{payload.PayloadName}', but the project has no <InstallerPayload> with that name that was published for Linux."));
+                else if (!Directory.Exists(directory))
+                    errors.Add(new ValidationError("IK112", $"{label}: payload directory '{directory}' does not exist."));
+                else
+                    directories.Add(((payload.TargetSubdirectory ?? string.Empty).Replace('\\', '/').Trim('/'), directory));
+            }
+
+            var executable = package.InstalledMainExecutable;
+            if (executable != null && directories.Count == package.Payloads.Count && directories.Count > 0 && !directories.Any(d =>
+                    (d.Target.Length == 0 || executable.StartsWith(d.Target + "/", StringComparison.Ordinal)) &&
+                    File.Exists(Path.Combine(d.Source, d.Target.Length == 0 ? executable : executable.Substring(d.Target.Length + 1)))))
+                errors.Add(new ValidationError("IK404", $"{label}: the main executable '{executable}' is not in any payload. Linux file names are case sensitive and have no .exe."));
+
+            if (executable == null && (package.FileAssociations.Count > 0 || package.UrlProtocols.Count > 0))
+                errors.Add(new ValidationError("IK406", $"{label} has file associations or URL protocols but no main executable to open them."));
+
+            foreach (var association in package.FileAssociations.Where(a => !FileAssociation.IsValidExtension(a.Extension)))
+                errors.Add(new ValidationError("IK190", $"{label}: '{association.Extension}' is not a valid file extension. Write it with its dot, for example \".foo\"."));
+            foreach (var protocol in package.UrlProtocols.Where(p => !UrlProtocol.IsValidScheme(p.Scheme)))
+                errors.Add(new ValidationError("IK191", $"{label}: '{protocol.Scheme}' is not a valid URL scheme. Use letters, digits, '+', '-' and '.', starting with a letter, and no '://'."));
+
+            if (!string.IsNullOrWhiteSpace(package.IconFile))
+            {
+                if (!File.Exists(package.IconFile))
+                    errors.Add(new ValidationError("IK403", $"{label}: the icon '{package.IconFile}' does not exist."));
+                else if (!new[] { ".png", ".svg" }.Contains(Path.GetExtension(package.IconFile), StringComparer.OrdinalIgnoreCase))
+                    errors.Add(new ValidationError("IK403", $"{label}: the icon '{package.IconFile}' must be a .png or .svg file."));
+            }
         }
 
         static void CheckFeatures(List<ValidationError> errors, MsiDefinition msi, InstallerContext context, string label)

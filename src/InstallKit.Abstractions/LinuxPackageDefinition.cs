@@ -47,12 +47,29 @@ namespace InstallKit
 
         public IList<UrlProtocol> UrlProtocols { get; set; } = new List<UrlProtocol>();
 
-        /// <summary>Engine-specific customizations. Each engine only applies the ones it knows.</summary>
-        public IList<object> EngineCustomizations { get; set; } = new List<object>();
+        /// <summary>System packages the app needs besides those the engine adds for .NET and Avalonia.</summary>
+        public IList<LinuxDependency> Dependencies { get; set; } = new List<LinuxDependency>();
 
         public string ResolvedPackageName => string.IsNullOrWhiteSpace(PackageName)
             ? Regex.Replace(Name.ToLowerInvariant(), "[^a-z0-9]+", "-").Trim('-')
             : PackageName!;
+
+        /// <summary><see cref="MainExecutable"/> below the install folder, with forward slashes, or <c>null</c>.</summary>
+        public string? InstalledMainExecutable => string.IsNullOrWhiteSpace(MainExecutable) ? null : MainExecutable!.Replace('\\', '/').TrimStart('/');
+    }
+
+    /// <summary>A package of the Linux distribution. Names differ between formats, for example <c>libfoo1</c> and <c>foo-libs</c>.</summary>
+    public sealed class LinuxDependency
+    {
+        public LinuxDependency(LinuxFormat format, string name)
+        {
+            Format = format;
+            Name = name;
+        }
+
+        public LinuxFormat Format { get; }
+
+        public string Name { get; }
     }
 
     /// <summary>Fluent builder for <see cref="LinuxPackageDefinition"/>.</summary>
@@ -62,5 +79,20 @@ namespace InstallKit
         public static LinuxPackageBuilder Create(string name) => new LinuxPackageBuilder().WithValuesFrom(new LinuxPackageDefinition(name));
 
         public LinuxPackageBuilder WithFormats(params LinuxFormat[] formats) => WithFormats((IList<LinuxFormat>)formats.ToList());
+
+        /// <summary>Adds a system package the app needs. Libraries of .NET and Avalonia are added for you.</summary>
+        public LinuxPackageBuilder WithDependency(LinuxFormat format, string packageName)
+        {
+            MsiBuilder.ListOf(Dependencies, WithDependencies).Add(new LinuxDependency(format, packageName));
+            return this;
+        }
+
+        /// <summary>Includes the Linux build of an <c>&lt;InstallerPayload&gt;</c> project.</summary>
+        public LinuxPackageBuilder Content(Action<AppContentBuilder> configure)
+        {
+            var payloads = new List<PayloadSource>(Payloads.Value ?? new List<PayloadSource>());
+            configure(new AppContentBuilder(payloads));
+            return WithPayloads(payloads);
+        }
     }
 }

@@ -48,6 +48,9 @@ jobs:
       - name: Engine tests
         run: dotnet test tests/InstallKit.WixSharp.Engine.Tests -c Release
 
+      - name: Linux engine tests
+        run: dotnet test tests/InstallKit.Nfpm.Tests -c Release
+
       - name: Pack SDK, engines and templates
         run: dotnet pack InstallKit.slnx -c Release -p:InstallKitBuildOnBuild=true -p:InstallKitVersion=0.1.${{ github.run_number }}
 
@@ -84,6 +87,102 @@ jobs:
         with:
           name: sample-${{ matrix.engine }}
           path: ${{ runner.temp }}/sample
+
+  # One installer project, three packages: the MSI, .deb and .rpm of the Avalonia sample come from one build on Windows.
+  desktop:
+    name: Desktop sample (WixSharp;Nfpm)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.x
+
+      - name: Restore pinned WiX tool
+        run: dotnet tool restore
+
+      - name: Build every package
+        run: dotnet build samples/HelloDesktop.Installer -c Release -p:InstallKitBuildOnBuild=true -p:InstallKitVersion=1.0.${{ github.run_number }} "-p:InstallKitOutputDir=${{ runner.temp }}/desktop/"
+
+      - name: Install and uninstall the MSI
+        shell: pwsh
+        run: |
+          $out = "${{ runner.temp }}/desktop"
+          Get-ChildItem $out | Format-Table Name, Length
+          $msi = (Get-ChildItem $out -Filter *.msi).FullName
+          Add-Type -AssemblyName System.Drawing
+          $icon = [System.Drawing.Icon]::new((Get-ChildItem samples/HelloDesktop.Installer/obj -Recurse -Filter icon.ico | Select-Object -First 1).FullName)
+          if ($icon.Width -ne 256) { throw "The generated icon is $($icon.Width) pixels wide." }
+          $exe = "$env:ProgramFiles\Contoso\Hello Desktop\HelloDesktop.exe"
+          $p = Start-Process msiexec.exe -ArgumentList "/i `"$msi`" /qn" -Wait -PassThru
+          if ($p.ExitCode -ne 0 -or -not (Test-Path $exe)) { throw "Install failed with $($p.ExitCode)." }
+          $p = Start-Process msiexec.exe -ArgumentList "/x `"$msi`" /qn" -Wait -PassThru
+          if ($p.ExitCode -ne 0 -or (Test-Path $exe)) { throw "Uninstall failed with $($p.ExitCode)." }
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: desktop
+          path: ${{ runner.temp }}/desktop
+
+  # Installs the Linux packages that were built on Windows, starts the app and uninstalls it.
+  desktop-linux:
+    name: Desktop sample on ${{ matrix.image }}
+    needs: desktop
+    runs-on: ubuntu-latest
+    container: ${{ matrix.image }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - image: ubuntu:24.04
+            package: '*.deb'
+            tools: apt-get update && apt-get install -y xvfb x11-utils xdg-utils desktop-file-utils shared-mime-info
+          - image: debian:13
+            package: '*.deb'
+            tools: apt-get update && apt-get install -y xvfb x11-utils xdg-utils desktop-file-utils shared-mime-info
+          - image: fedora:latest
+            package: '*.rpm'
+            tools: dnf install -y xorg-x11-server-Xvfb xprop xwininfo xdg-utils desktop-file-utils shared-mime-info
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: desktop
+          path: desktop
+
+      - name: Install the test tools
+        run: ${{ matrix.tools }}
+
+      - name: Install, start and uninstall
+        shell: bash
+        run: qa/linux/check-package.sh desktop/${{ matrix.package }}
+
+  # The Linux engine needs no Windows: an installer project outside this repository, built from the packed packages.
+  consumer-linux:
+    name: Consumer (Nfpm on Linux)
+    needs: test
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.x
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: packages
+          path: ${{ runner.temp }}/packages
+
+      - name: Linux engine tests
+        run: dotnet test tests/InstallKit.Nfpm.Tests -c Release
+
+      - name: Build the consumer packages
+        run: qa/linux/build-consumer.sh "${{ runner.temp }}/packages" "${{ runner.temp }}/consumer"
 
   # Clicks through the real setup dialogs of the QA demo MSI with UI Automation (qa/UiTests, FlaUI). The other checks look
   # at the MSI tables or run msiexec silently; this one sees what a person sees. Hosted Windows runners have an

@@ -119,11 +119,11 @@ namespace InstallKit
         {
             var errors = new List<ValidationError>();
             if (windows == null && plan.Msis.Count + plan.Bundles.Count > 0)
-                errors.Add(new ValidationError("IK202", "The plan has an MSI or bundle, but no Windows engine is configured. Add WixSharp to InstallKitEngine."));
+                errors.Add(new ValidationError("IK400", "The plan has an MSI or bundle, but no Windows engine is configured. Add WixSharp to InstallKitEngine."));
 
             foreach (var package in plan.LinuxPackages)
                 foreach (var format in package.Formats.Where(f => LinuxEngineFor(engines, f) == null))
-                    errors.Add(new ValidationError("IK203", $"No configured engine builds {format} packages, which '{package.Name}' asks for. Add one that does to InstallKitEngine, for example WixSharp;Nfpm."));
+                    errors.Add(new ValidationError("IK401", $"No configured engine builds {format} packages, which '{package.Name}' asks for. Add one that does to InstallKitEngine, for example WixSharp;Nfpm."));
 
             if (errors.Count > 0)
                 throw new InstallerValidationException(errors);
