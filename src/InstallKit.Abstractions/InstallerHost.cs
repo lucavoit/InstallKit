@@ -97,7 +97,7 @@ namespace InstallKit
                 outputs.Add(path);
             }
 
-            foreach (var package in plan.LinuxPackages)
+            foreach (var package in plan.LinuxPackages.SelectMany(p => p.Split()))
             {
                 foreach (var format in package.Formats)
                 {

@@ -31,6 +31,7 @@ namespace InstallKit
         string? publisher, contact, description, executable, icon;
         bool menuShortcut = true;
         readonly List<PayloadSource> payloads = new List<PayloadSource>();
+        readonly List<OptionalFeature> features = new List<OptionalFeature>();
         readonly List<FileAssociation> associations = new List<FileAssociation>();
         readonly List<UrlProtocol> protocols = new List<UrlProtocol>();
         readonly List<Action<MsiBuilder>> windows = new List<Action<MsiBuilder>>();
@@ -62,9 +63,23 @@ namespace InstallKit
         /// <summary>The files. A payload is published for each platform the engines build for.</summary>
         public AppBuilder Content(Action<AppContentBuilder> configure)
         {
-            configure(new AppContentBuilder(payloads));
+            configure(new AppContentBuilder(payloads, null));
             return this;
         }
+
+        /// <summary>
+        /// An optional part of the app, with its files. On Windows users pick it in the setup. On Linux a feature that is installed
+        /// by default is part of the main package, and any other becomes a package of its own (<c>my-app-samples</c>).
+        /// </summary>
+        public AppBuilder Feature(string featureName, string? text, Action<AppContentBuilder> content, bool installedByDefault = true)
+        {
+            features.Add(new OptionalFeature(featureName, text, installedByDefault));
+            content(new AppContentBuilder(payloads, featureName));
+            return this;
+        }
+
+        /// <inheritdoc cref="Feature(string, string, Action{AppContentBuilder}, bool)"/>
+        public AppBuilder Feature(string featureName, Action<AppContentBuilder> content, bool installedByDefault = true) => Feature(featureName, null, content, installedByDefault);
 
         public AppBuilder FileAssociation(string extension, string fileTypeName) { associations.Add(new FileAssociation(extension, fileTypeName)); return this; }
 
@@ -85,6 +100,7 @@ namespace InstallKit
                 MainExecutable = executable == null ? null : executable + ".exe",
                 IconFile = icon == null ? null : PngIcon.ToIco(icon, context.IntermediateDirectory),
                 Payloads = payloads.ToList(),
+                Features = features.ToList(),
                 FileAssociations = associations.ToList(),
                 UrlProtocols = protocols.ToList(),
                 Shortcuts = new ShortcutOptions { StartMenu = menuShortcut },
@@ -100,6 +116,7 @@ namespace InstallKit
                 IconFile = icon,
                 MenuShortcut = menuShortcut,
                 Payloads = payloads.ToList(),
+                Features = features.ToList(),
                 FileAssociations = associations.ToList(),
                 UrlProtocols = protocols.ToList(),
             });
@@ -117,19 +134,25 @@ namespace InstallKit
     public sealed class AppContentBuilder
     {
         readonly List<PayloadSource> payloads;
-        internal AppContentBuilder(List<PayloadSource> payloads) => this.payloads = payloads;
+        readonly string? feature;
+
+        internal AppContentBuilder(List<PayloadSource> payloads, string? feature)
+        {
+            this.payloads = payloads;
+            this.feature = feature;
+        }
 
         /// <summary>Includes the published output of an <c>&lt;InstallerPayload&gt;</c> project.</summary>
         public AppContentBuilder Payload(string payloadName, string? targetSubdirectory = null)
         {
-            payloads.Add(PayloadSource.FromPayload(payloadName, targetSubdirectory));
+            payloads.Add(PayloadSource.FromPayload(payloadName, targetSubdirectory, feature));
             return this;
         }
 
         /// <summary>Includes every file of a directory (recursively), the same on every platform.</summary>
         public AppContentBuilder Directory(string sourceDirectory, string? targetSubdirectory = null)
         {
-            payloads.Add(PayloadSource.FromDirectory(sourceDirectory, targetSubdirectory));
+            payloads.Add(PayloadSource.FromDirectory(sourceDirectory, targetSubdirectory, feature));
             return this;
         }
     }

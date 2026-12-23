@@ -65,7 +65,7 @@ Scalar settings are generated `WithX(...)` methods (`WithManufacturer`, `WithUpg
 
 Bundles: `Prerequisites(p => ...)` (`NetFramework`, `VcRedist`, `DotNetRuntime`, `WebView2`), `Packages(k => ...)` (`Msi`, `Exe`), `Appearance(...)` (`docs/bundles.md`, `docs/prerequisites.md`).
 
-Windows and Linux: `plan.App(AppBuilder.Create(...))` holds the shared settings once, `.Windows(w => ...)` and `.Linux(l => ...)` the rest, and `<InstallKitEngine>WixSharp;Nfpm</InstallKitEngine>` builds the MSI, `.deb` and `.rpm`. List each `<InstallerPayload>` once; the SDK publishes it for both (`docs/linux.md`).
+Windows and Linux: `plan.App(AppBuilder.Create(...))` holds the shared settings once, `.Windows(w => ...)` and `.Linux(l => ...)` the rest, and `<InstallKitEngine>WixSharp;Nfpm</InstallKitEngine>` builds the MSI, `.deb` and `.rpm`. List each `<InstallerPayload>` once; the SDK publishes it for both. `.Feature(...)` on the `AppBuilder` is a checkbox in the MSI; on Linux, default features are in the main package and the others are packages of their own (`docs/linux.md`).
 
 ## Rules that prevent the usual mistakes
 

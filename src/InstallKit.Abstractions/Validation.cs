@@ -84,7 +84,7 @@ namespace InstallKit
                         errors.Add(new ValidationError("IK150", $"{label}: the {handler.Stage} handler '{handler.Handler.Method.Name}' cannot run at install time: {problem}."));
                 }
 
-                CheckFeatures(errors, msi, context, label);
+                CheckFeatures(errors, msi.Features, msi.Payloads, label);
                 CheckRegistry(errors, msi, label);
                 CheckEnvironment(errors, label, msi);
                 CheckAssociations(errors, msi, context, label);
@@ -243,6 +243,9 @@ namespace InstallKit
                     File.Exists(Path.Combine(d.Source, d.Target.Length == 0 ? executable : executable.Substring(d.Target.Length + 1)))))
                 errors.Add(new ValidationError("IK404", $"{label}: the main executable '{executable}' is not in any payload. Linux file names are case sensitive and have no .exe."));
 
+            CheckFeatures(errors, package.Features, package.Payloads, label);
+            CheckFeaturePackages(errors, package, context, label);
+
             if (executable == null && (package.FileAssociations.Count > 0 || package.UrlProtocols.Count > 0))
                 errors.Add(new ValidationError("IK406", $"{label} has file associations or URL protocols but no main executable to open them."));
 
@@ -260,10 +263,52 @@ namespace InstallKit
             }
         }
 
-        static void CheckFeatures(List<ValidationError> errors, MsiDefinition msi, InstallerContext context, string label)
+        /// <summary>Features that become packages: usable names, not the main executable, and no file that another package has too.</summary>
+        static void CheckFeaturePackages(List<ValidationError> errors, LinuxPackageDefinition package, InstallerContext context, string label)
+        {
+            var packages = package.Split();
+            if (packages.Count == 1)
+                return;
+
+            var names = new HashSet<string>(StringComparer.Ordinal);
+            var owners = new Dictionary<string, LinuxPackageDefinition>(StringComparer.Ordinal);
+            foreach (var part in packages)
+            {
+                if (part.ResolvedPackageName.EndsWith("-", StringComparison.Ordinal) || !names.Add(part.ResolvedPackageName))
+                    errors.Add(new ValidationError("IK405", $"{label}: '{part.Name}' would become the package '{part.ResolvedPackageName}', which is empty after the dash or already used. Give the feature another name with letters a-z or digits."));
+
+                var files = new HashSet<string>(part.Payloads.SelectMany(p => LinuxFiles(p, context)).Select(f => f.Key), StringComparer.Ordinal);
+                foreach (var file in files.Where(owners.ContainsKey).Take(1))
+                    errors.Add(new ValidationError("IK407", $"{label}: '{file}' is in both '{owners[file].ResolvedPackageName}' and '{part.ResolvedPackageName}', and Linux refuses to install two packages with the same file. Put the feature's files in a folder of their own, for example .Payload(\"Worker\", \"worker\")."));
+                foreach (var file in files.Where(f => !owners.ContainsKey(f)))
+                    owners[file] = part;
+            }
+
+            var executable = package.InstalledMainExecutable;
+            if (executable != null && owners.TryGetValue(executable, out var owner) && owner != packages[0])
+                errors.Add(new ValidationError("IK244", $"{label}: the main executable '{executable}' is in an optional feature, but the menu entry needs it. Move it to .Content(...)."));
+        }
+
+        /// <summary>The files a payload installs on Linux: path below the install folder and source path. Empty when the payload is missing.</summary>
+        public static IEnumerable<KeyValuePair<string, string>> LinuxFiles(PayloadSource payload, InstallerContext context)
+        {
+            var directory = ResolvePayload(payload, context, "linux-x64");
+            if (directory == null || !Directory.Exists(directory))
+                yield break;
+
+            var source = Path.GetFullPath(directory).TrimEnd('/', '\\');
+            var target = (payload.TargetSubdirectory ?? string.Empty).Replace('\\', '/').Trim('/');
+            foreach (var file in Directory.GetFiles(source, "*", SearchOption.AllDirectories))
+            {
+                var relative = file.Substring(source.Length + 1).Replace(Path.DirectorySeparatorChar, '/');
+                yield return new KeyValuePair<string, string>(target.Length == 0 ? relative : target + "/" + relative, file);
+            }
+        }
+
+        static void CheckFeatures(List<ValidationError> errors, IList<OptionalFeature> features, IList<PayloadSource> payloads, string label)
         {
             var declared = new Dictionary<string, OptionalFeature>(StringComparer.OrdinalIgnoreCase);
-            foreach (var feature in msi.Features)
+            foreach (var feature in features)
             {
                 if (string.IsNullOrWhiteSpace(feature.Name) || string.Equals(feature.Id, "Complete", StringComparison.OrdinalIgnoreCase))
                     errors.Add(new ValidationError("IK240", $"{label}: '{feature.Name}' is not a usable feature name. It must not be empty or 'Complete', which InstallKit uses for the files that are always installed."));
@@ -274,7 +319,7 @@ namespace InstallKit
             }
 
             var used = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-            foreach (var payload in msi.Payloads.Where(p => p.Feature != null))
+            foreach (var payload in payloads.Where(p => p.Feature != null))
             {
                 var id = new OptionalFeature(payload.Feature!).Id;
                 if (!declared.ContainsKey(id))

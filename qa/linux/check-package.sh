@@ -1,17 +1,21 @@
 #!/usr/bin/env bash
-# Installs the HelloDesktop sample package, starts the app on a virtual display, uninstalls it and checks each step.
+# Installs the HelloDesktop sample package, starts the app on a virtual display, adds and removes the package of its
+# optional feature, uninstalls it and checks each step.
 # Needs root, Xvfb, xprop, xwininfo, desktop-file-validate and gio. Used by CI on Ubuntu (.deb) and Fedora (.rpm).
 #
-#   qa/linux/check-package.sh path/to/hello-desktop_1.2.3_amd64.deb
+#   qa/linux/check-package.sh path/to/folder deb
 set -euo pipefail
-package=$(realpath "$1")
+package=$(realpath "$1"/hello-desktop[_-][0-9]*."$2")
+examples=$(realpath "$1"/hello-desktop-examples[_-][0-9]*."$2")
 fail() { echo "FAILED: $*" >&2; exit 1; }
 
 case "$package" in
-  *.deb) apt-get install -y "$package"; remove() { apt-get remove -y hello-desktop; } ;;
-  *.rpm) dnf install -y "$package"; remove() { dnf remove -y hello-desktop; } ;;
+  *.deb) install() { apt-get install -y "$@"; }; remove() { apt-get remove -y "$@"; } ;;
+  *.rpm) install() { dnf install -y "$@"; }; remove() { dnf remove -y "$@"; } ;;
   *) fail "unknown package type: $package" ;;
 esac
+[ -f "$package" ] && [ -f "$examples" ] || fail "the packages are missing in $1"
+install "$package"
 
 [ -x /usr/lib/hello-desktop/HelloDesktop ] || fail "the program is not executable"
 [ -f /usr/share/pixmaps/hello-desktop.png ] || fail "the icon is missing"
@@ -37,7 +41,15 @@ wanted=$(sed -n 's/^StartupWMClass=//p' /usr/share/applications/hello-desktop.de
 [[ "$class" == *"\"$wanted\""* ]] || fail "the window class is '$class', the menu entry says '$wanted'"
 kill $app
 
-remove
+example=/usr/lib/hello-desktop/examples/first.hello
+[ ! -e "$example" ] || fail "a feature that is off by default is in the main package"
+install "$examples"
+[ -f "$example" ] || fail "the feature package did not add its files"
+remove hello-desktop-examples
+[ ! -e "$example" ] && [ -x /usr/lib/hello-desktop/HelloDesktop ] || fail "removing the feature did not remove only the feature"
+install "$examples"
+
+remove hello-desktop # takes the feature with it
 for path in /usr/lib/hello-desktop /usr/bin/hello-desktop /usr/share/applications/hello-desktop.desktop /usr/share/mime/packages/hello-desktop.xml /usr/share/pixmaps/hello-desktop.png; do
   [ ! -e "$path" ] && [ ! -L "$path" ] || fail "$path is left after uninstalling"
 done

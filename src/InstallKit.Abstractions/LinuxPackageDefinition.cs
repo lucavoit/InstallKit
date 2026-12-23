@@ -43,6 +43,9 @@ namespace InstallKit
 
         public IList<PayloadSource> Payloads { get; set; } = new List<PayloadSource>();
 
+        /// <summary>Optional parts. Those that are not installed by default become packages of their own, see <see cref="Split"/>.</summary>
+        public IList<OptionalFeature> Features { get; set; } = new List<OptionalFeature>();
+
         public IList<FileAssociation> FileAssociations { get; set; } = new List<FileAssociation>();
 
         public IList<UrlProtocol> UrlProtocols { get; set; } = new List<UrlProtocol>();
@@ -50,9 +53,47 @@ namespace InstallKit
         /// <summary>System packages the app needs besides those the engine adds for .NET and Avalonia.</summary>
         public IList<LinuxDependency> Dependencies { get; set; } = new List<LinuxDependency>();
 
-        public string ResolvedPackageName => string.IsNullOrWhiteSpace(PackageName)
-            ? Regex.Replace(Name.ToLowerInvariant(), "[^a-z0-9]+", "-").Trim('-')
-            : PackageName!;
+        LinuxPackageDefinition? mainPackage;
+        IReadOnlyList<string> suggestedPackages = new string[0];
+
+        /// <summary>For the package of an optional feature: the package it belongs to and installs its files into. Otherwise <c>null</c>.</summary>
+        public LinuxPackageDefinition? MainPackage => mainPackage;
+
+        /// <summary>Names of the feature packages to suggest to users of this one.</summary>
+        public IReadOnlyList<string> SuggestedPackages => suggestedPackages;
+
+        public string ResolvedPackageName => string.IsNullOrWhiteSpace(PackageName) ? PackageNameOf(Name) : PackageName!;
+
+        internal static string PackageNameOf(string name) => Regex.Replace(name.ToLowerInvariant(), "[^a-z0-9]+", "-").Trim('-');
+
+        /// <summary>
+        /// The packages to build: the main one with every feature that is installed by default, then one for each other feature.
+        /// </summary>
+        internal IReadOnlyList<LinuxPackageDefinition> Split()
+        {
+            var separate = Features.Where(f => !f.InstalledByDefault).ToList();
+            if (separate.Count == 0)
+                return new[] { this };
+
+            bool In(PayloadSource payload, OptionalFeature feature) =>
+                payload.Feature != null && string.Equals(OptionalFeature.IdOf(payload.Feature), feature.Id, StringComparison.OrdinalIgnoreCase);
+
+            var main = (LinuxPackageDefinition)MemberwiseClone();
+            main.Payloads = Payloads.Where(p => !separate.Any(f => In(p, f))).ToList();
+
+            var packages = new List<LinuxPackageDefinition> { main };
+            packages.AddRange(separate.Select(feature => new LinuxPackageDefinition($"{Name} {feature.Name}")
+            {
+                PackageName = $"{ResolvedPackageName}-{PackageNameOf(feature.Name)}",
+                Description = string.IsNullOrWhiteSpace(feature.Description) ? $"{feature.Name} for {Name}" : feature.Description,
+                Maintainer = Maintainer,
+                Formats = Formats,
+                Payloads = Payloads.Where(p => In(p, feature)).ToList(),
+                mainPackage = main,
+            }));
+            main.suggestedPackages = packages.Skip(1).Select(p => p.ResolvedPackageName).ToList();
+            return packages;
+        }
 
         /// <summary><see cref="MainExecutable"/> below the install folder, with forward slashes, or <c>null</c>.</summary>
         public string? InstalledMainExecutable => string.IsNullOrWhiteSpace(MainExecutable) ? null : MainExecutable!.Replace('\\', '/').TrimStart('/');
@@ -91,7 +132,16 @@ namespace InstallKit
         public LinuxPackageBuilder Content(Action<AppContentBuilder> configure)
         {
             var payloads = new List<PayloadSource>(Payloads.Value ?? new List<PayloadSource>());
-            configure(new AppContentBuilder(payloads));
+            configure(new AppContentBuilder(payloads, null));
+            return WithPayloads(payloads);
+        }
+
+        /// <summary>An optional part of the app, with its files. It becomes a package of its own unless it is installed by default.</summary>
+        public LinuxPackageBuilder Feature(string name, string? description, Action<AppContentBuilder> content, bool installedByDefault = true)
+        {
+            MsiBuilder.ListOf(Features, WithFeatures).Add(new OptionalFeature(name, description, installedByDefault));
+            var payloads = new List<PayloadSource>(Payloads.Value ?? new List<PayloadSource>());
+            content(new AppContentBuilder(payloads, name));
             return WithPayloads(payloads);
         }
     }

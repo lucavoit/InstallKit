@@ -23,7 +23,7 @@ namespace InstallKit.Nfpm
         internal static string Create(LinuxPackageDefinition package, LinuxFormat format, InstallerContext context, string workDirectory)
         {
             var name = package.ResolvedPackageName;
-            var root = "/usr/lib/" + name;
+            var root = "/usr/lib/" + (package.MainPackage ?? package).ResolvedPackageName;
             var files = PayloadFiles(package, context);
 
             var contents = new List<string>();
@@ -54,7 +54,8 @@ namespace InstallKit.Nfpm
             config.Append($"  \"maintainer\": {ExpandedText(package.Maintainer!)},\n");
             config.Append($"  \"description\": {ExpandedText(string.IsNullOrWhiteSpace(package.Description) ? package.Name : package.Description!)},\n");
             config.Append("  \"disable_globbing\": true,\n");
-            config.Append($"  \"section\": \"misc\",\n  \"depends\": [{string.Join(", ", Dependencies(package, format, files).Select(ExpandedText))}],\n");
+            config.Append($"  \"section\": \"misc\",\n  \"depends\": [{string.Join(", ", Dependencies(package, format, files, context).Select(ExpandedText))}],\n");
+            config.Append($"  \"suggests\": [{string.Join(", ", package.SuggestedPackages.Select(Text))}],\n");
             config.Append($"  \"contents\": [\n    {string.Join(",\n    ", contents)}\n  ]\n}}\n");
             return config.ToString();
         }
@@ -76,16 +77,8 @@ namespace InstallKit.Nfpm
         static SortedDictionary<string, string> PayloadFiles(LinuxPackageDefinition package, InstallerContext context)
         {
             var files = new SortedDictionary<string, string>(StringComparer.Ordinal);
-            foreach (var payload in package.Payloads)
-            {
-                var source = Path.GetFullPath(InstallerValidator.ResolvePayload(payload, context, "linux-x64")!).TrimEnd('/', '\\');
-                var target = (payload.TargetSubdirectory ?? string.Empty).Replace('\\', '/').Trim('/');
-                foreach (var file in Directory.GetFiles(source, "*", SearchOption.AllDirectories))
-                {
-                    var relative = file.Substring(source.Length + 1).Replace(Path.DirectorySeparatorChar, '/');
-                    files[target.Length == 0 ? relative : target + "/" + relative] = file;
-                }
-            }
+            foreach (var file in package.Payloads.SelectMany(p => InstallerValidator.LinuxFiles(p, context)))
+                files[file.Key] = file.Value;
             return files;
         }
 
@@ -100,19 +93,34 @@ namespace InstallKit.Nfpm
         {
             if (Regex.IsMatch(Path.GetFileName(file), @"\.so(\.[0-9.]+)?$"))
                 return false;
+            return IsElf(file) || (Head(file) is var head && head[0] == '#' && head[1] == '!');
+        }
+
+        static bool IsElf(string file) => Head(file) is var head && head[0] == 0x7F && head[1] == 'E' && head[2] == 'L' && head[3] == 'F';
+
+        static byte[] Head(string file)
+        {
             var head = new byte[4];
             using (var stream = File.OpenRead(file))
-            {
-                var read = stream.Read(head, 0, 4);
-                return (read == 4 && head[0] == 0x7F && head[1] == 'E' && head[2] == 'L' && head[3] == 'F') || (read >= 2 && head[0] == '#' && head[1] == '!');
-            }
+                stream.Read(head, 0, 4);
+            return head;
         }
 
         /// <summary>What a .NET app needs from the system: the libraries of the runtime, those of Avalonia when it is used, and your own.</summary>
-        internal static IReadOnlyList<string> Dependencies(LinuxPackageDefinition package, LinuxFormat format, IReadOnlyDictionary<string, string> files)
+        internal static IReadOnlyList<string> Dependencies(LinuxPackageDefinition package, LinuxFormat format, IReadOnlyDictionary<string, string> files, InstallerContext context)
         {
             var deb = format == LinuxFormat.Deb;
             var needed = new List<string>();
+
+            // A feature only works with the app version it was built with. nFPM adds the release number to the version.
+            if (package.MainPackage != null)
+            {
+                var version = PackageVersion(context, '~') + "-1";
+                needed.Add(package.MainPackage.ResolvedPackageName + (deb ? $" (= {version})" : $" = {version}"));
+                if (!files.Values.Any(IsElf))
+                    return needed; // documents, samples: nothing that runs
+            }
+
             var runtimeConfigs = files.Where(f => f.Key.EndsWith(".runtimeconfig.json", StringComparison.OrdinalIgnoreCase)).Select(f => File.ReadAllText(f.Value)).ToList();
 
             needed.AddRange(deb

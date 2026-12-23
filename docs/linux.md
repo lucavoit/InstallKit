@@ -60,6 +60,27 @@ On the command line a list needs `%3B` instead of `;`: `-p:InstallKitEngine=WixS
 - **Version:** `1.2.3-rc1` becomes `1.2.3~rc1`, which sorts before `1.2.3`, so testers get the release as an upgrade. Without a Windows engine, the MSI version limits don't apply.
 - **Dependencies:** the libraries .NET needs are added, and those of Avalonia when the app uses it. Add your own per format, because names differ: `.WithDependency(LinuxFormat.Deb, "libsecret-1-0").WithDependency(LinuxFormat.Rpm, "libsecret")`. The `.rpm` uses Fedora and RHEL names, which can differ on openSUSE.
 
+## Optional features
+
+```csharp
+plan.App(AppBuilder.Create("My App")
+    .Content(c => c.Payload("MyApp"))
+    .Feature("Guide", "The user guide", f => f.Directory("guide", "guide"))
+    .Feature("Samples", "Example projects", f => f.Directory("samples", "samples"), installedByDefault: false));
+```
+
+Linux packages have no setup pages, so the default decides where the files go. A plain install has the same files on both systems.
+
+| Feature | Windows | Linux |
+|---|---|---|
+| Installed by default (`Guide`) | Ticked in the setup | In the main package; it can't be left out |
+| Not installed by default (`Samples`) | Unticked in the setup | A package of its own, `my-app-samples` |
+
+- **Adding and removing:** `apt install ./my-app-samples_1.2.3_amd64.deb` and `apt remove my-app-samples` (or `dnf`). Removing the app removes its feature packages too.
+- **Upgrading:** a feature package needs exactly the version of the app it was built with. Pass both new files in one command; with only the new app, `apt` removes the old feature package and `dnf` refuses.
+- **Own folder:** two packages can't install the same file, so give a feature with a payload a folder, such as `.Payload("Worker", "worker")` (`IK407`).
+- **Changing the default later** moves the files to another package. People who had the feature may have to install it again.
+
 ## Not supported yet
 
 Systemd services, install and uninstall scripts, Arm64, package signing (`InstallKitSignCommand` signs MSIs and bundles only), AppImage, Flatpak and package repositories for updates.

@@ -137,13 +137,13 @@ jobs:
       matrix:
         include:
           - image: ubuntu:24.04
-            package: '*.deb'
+            package: deb
             tools: apt-get update && apt-get install -y xvfb x11-utils libglib2.0-bin desktop-file-utils shared-mime-info
           - image: debian:13
-            package: '*.deb'
+            package: deb
             tools: apt-get update && apt-get install -y xvfb x11-utils libglib2.0-bin desktop-file-utils shared-mime-info
           - image: fedora:latest
-            package: '*.rpm'
+            package: rpm
             tools: dnf install -y xorg-x11-server-Xvfb xprop xwininfo glib2 desktop-file-utils shared-mime-info
     steps:
       - uses: actions/checkout@v4
@@ -158,7 +158,7 @@ jobs:
 
       - name: Install, start and uninstall
         shell: bash
-        run: qa/linux/check-package.sh desktop/${{ matrix.package }}
+        run: qa/linux/check-package.sh desktop ${{ matrix.package }}
 
   # The Linux engine needs no Windows: an installer project outside this repository, built from the packed packages.
   consumer-linux:

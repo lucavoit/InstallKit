@@ -141,6 +141,34 @@ public class NfpmEngineTests : IDisposable
     }
 
     [Fact]
+    public void Default_features_are_in_the_main_package_and_the_others_get_their_own()
+    {
+        string Folder(string name, byte[] content)
+        {
+            var path = Path.Combine(_root, name);
+            Directory.CreateDirectory(path);
+            File.WriteAllBytes(Path.Combine(path, name + ".file"), content);
+            return path;
+        }
+        var debs = Build("1.2.3-rc1", p => p.WithFormats(LinuxFormat.Deb)
+            .Feature("Guide", null, f => f.Directory(Folder("guide", [1]), "guide"))
+            .Feature("Sample files", "Things to try", f => f.Directory(Folder("samples", [1]), "samples"), installedByDefault: false)
+            .Feature("Worker", null, f => f.Directory(Folder("worker", [0x7F, (byte)'E', (byte)'L', (byte)'F']), "worker"), installedByDefault: false));
+
+        Assert.Equal(["my-app_1.2.3-rc1_amd64.deb", "my-app-sample-files_1.2.3-rc1_amd64.deb", "my-app-worker_1.2.3-rc1_amd64.deb"], debs.Select(Path.GetFileName));
+
+        var main = Read(debs[0], "data.tar.gz").Keys;
+        Assert.Contains("/usr/lib/my-app/guide/guide.file", main);
+        Assert.DoesNotContain("/usr/lib/my-app/samples/samples.file", main);
+        Assert.Contains("Suggests: my-app-sample-files, my-app-worker\n", Control(debs[0]));
+
+        Assert.Equal(["/usr/lib/my-app/samples/samples.file"], Read(debs[1], "data.tar.gz").Where(f => f.Value.Type == TarEntryType.RegularFile).Select(f => f.Key));
+        Assert.Contains("Depends: my-app (= 1.2.3~rc1-1)\n", Control(debs[1])); // nothing to run, so no libraries
+        Assert.Contains("Description: Things to try\n", Control(debs[1]));
+        Assert.Contains("Depends: my-app (= 1.2.3~rc1-1), ca-certificates, libc6", Control(debs[2]));
+    }
+
+    [Fact]
     public void A_main_executable_that_is_not_in_the_payload_is_an_error()
     {
         var error = Assert.Throws<InstallerValidationException>(() => BuildDeb(configure: p => p.WithMainExecutable("Myapp2")));

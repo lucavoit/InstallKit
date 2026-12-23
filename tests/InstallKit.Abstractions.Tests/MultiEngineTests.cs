@@ -61,6 +61,29 @@ public class MultiEngineTests
         InstallerHost.Build(Plan(contact: false), new Wix());
         Assert.Contains("IK402", Assert.Throws<InstallerValidationException>(() => InstallerHost.Build(Plan(contact: false), Nfpm)).Message);
     }
+    static InstallerPlan PlanWithFeature(string name, Action<AppContentBuilder> files, string executable = "MyApp")
+    {
+        var plan = Plan(); var app = AppBuilder.Create("My App").WithPublisher("Contoso", "support@contoso.com").WithMainExecutable(executable).Content(c => c.Payload("MyApp"))
+            .Windows(w => w.WithUpgradeCode("0b6f9a8e-3c1d-4e57-9a43-6d2f1c8b7e10"));
+        var result = new InstallerPlan(plan.Context); result.App(app.Feature(name, files, installedByDefault: false));
+        return result;
+    }
+    static string Error(InstallerPlan plan) => Assert.Throws<InstallerValidationException>(() => InstallerHost.Build(plan, Nfpm)).Message;
+
+    [Fact] public void A_feature_is_declared_once_for_both_platforms()
+    {
+        var plan = PlanWithFeature("Extra files", f => f.Payload("MyApp", "extra"));
+        var outputs = InstallerHost.Build(plan, new Wix(), Nfpm).Select(Path.GetFileName);
+        Assert.Equal(new[] { "MyApp.msi", "my-app.MyApp.nfpm.Deb", "my-app.MyApp.nfpm.Rpm", "my-app-extra-files..nfpm.Deb", "my-app-extra-files..nfpm.Rpm" }, outputs);
+        var feature = Assert.Single(plan.Msis.Single().Features);
+        Assert.Equal("Extra files", feature.Name); Assert.False(feature.InstalledByDefault);
+        Assert.Equal("Extra files", plan.Msis.Single().Payloads[1].Feature);
+    }
+    [Fact] public void Two_linux_packages_cannot_have_the_same_file() => Assert.Contains("IK407", Error(PlanWithFeature("Extra", f => f.Payload("MyApp"))));
+    [Fact] public void The_main_executable_cannot_be_in_a_linux_feature_package() =>
+        Assert.Contains("IK244", Error(PlanWithFeature("Extra", f => f.Payload("MyApp", "extra"), "extra/MyApp")));
+    [Fact] public void A_feature_name_must_give_a_package_name() => Assert.Contains("IK405", Error(PlanWithFeature("文档", f => f.Payload("MyApp", "extra"))));
+    [Fact] public void A_feature_without_files_is_an_error_on_linux() => Assert.Contains("IK243", Error(PlanWithFeature("Extra", _ => { })));
     [Fact] public void A_format_without_an_engine_is_an_error()
     {
         var plan = Plan(); plan.Linux(LinuxPackageBuilder.Create("Other").WithFormats(LinuxFormat.Flatpak));
