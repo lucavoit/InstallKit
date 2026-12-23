@@ -109,6 +109,15 @@ namespace InstallKit
                 }
             }
 
+            foreach (var package in plan.LinuxPackages)
+            {
+                var label = $"Linux package '{package.Name}'";
+                if (string.IsNullOrWhiteSpace(package.Maintainer))
+                    errors.Add(new ValidationError("IK124", $"{label} has no contact, which Linux packages require. Add an email address, for example .WithPublisher(\"Contoso\", \"support@contoso.com\")."));
+                foreach (var payload in package.Payloads.Where(p => ResolvePayload(p, context, "linux-x64") == null))
+                    errors.Add(new ValidationError("IK111", $"{label} uses payload '{payload.PayloadName}', but the project has no <InstallerPayload> with that name that was published for Linux."));
+            }
+
             foreach (var bundle in plan.Bundles)
             {
                 var label = $"bundle '{bundle.Name}'";
@@ -173,6 +182,12 @@ namespace InstallKit
             payload.PayloadName != null
                 ? context.TryGetPayloadDirectory(payload.PayloadName)
                 : Path.GetFullPath(payload.Directory!);
+
+        /// <summary>Resolves a payload to the directory published for a runtime identifier such as <c>linux-x64</c>.</summary>
+        public static string? ResolvePayload(PayloadSource payload, InstallerContext context, string runtimeIdentifier) =>
+            payload.PayloadName != null
+                ? context.TryGetPayloadDirectory(payload.PayloadName + "@" + runtimeIdentifier)
+                : ResolvePayload(payload, context);
 
         /// <summary>
         /// Finds the source file of a path relative to the install directory, by looking in the payloads

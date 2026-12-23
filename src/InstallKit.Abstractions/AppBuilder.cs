@@ -1,0 +1,166 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+
+namespace InstallKit
+{
+    /// <summary>
+    /// One application, described once. The engines of the project decide what is built from it: an MSI with a Windows engine,
+    /// Linux packages with a Linux engine.
+    /// </summary>
+    public sealed class AppDefinition
+    {
+        internal AppDefinition(MsiDefinition msi, LinuxPackageDefinition linux)
+        {
+            Msi = msi;
+            Linux = linux;
+        }
+
+        /// <summary>The MSI, for example to chain it into a bundle. Only built when the project has a Windows engine.</summary>
+        public MsiDefinition Msi { get; }
+
+        /// <summary>The Linux package. Only built when the project has a Linux engine.</summary>
+        public LinuxPackageDefinition Linux { get; }
+    }
+
+    /// <summary>Fluent builder for an application that is the same on every platform, except for what <see cref="Windows"/> and <see cref="Linux"/> add.</summary>
+    public sealed class AppBuilder
+    {
+        readonly string name;
+        string? publisher, contact, description, executable, icon;
+        bool menuShortcut = true;
+        readonly List<PayloadSource> payloads = new List<PayloadSource>();
+        readonly List<FileAssociation> associations = new List<FileAssociation>();
+        readonly List<UrlProtocol> protocols = new List<UrlProtocol>();
+        readonly List<Action<MsiBuilder>> windows = new List<Action<MsiBuilder>>();
+        readonly List<Action<LinuxPackageBuilder>> linux = new List<Action<LinuxPackageBuilder>>();
+
+        AppBuilder(string name) => this.name = name;
+
+        public static AppBuilder Create(string name) => new AppBuilder(name);
+
+        /// <summary>Who publishes the app, and the email address Linux packages must name.</summary>
+        public AppBuilder WithPublisher(string publisherName, string? email = null)
+        {
+            publisher = publisherName;
+            contact = email;
+            return this;
+        }
+
+        public AppBuilder WithDescription(string text) { description = text; return this; }
+
+        /// <summary>The program to start, without <c>.exe</c>.</summary>
+        public AppBuilder WithMainExecutable(string fileName) { executable = TrimExe(fileName); return this; }
+
+        /// <summary>One .png (at most 256x256) for every platform. The Windows .ico is made from it.</summary>
+        public AppBuilder WithIcon(string pngFile) { icon = pngFile; return this; }
+
+        /// <summary>Start menu shortcut on Windows, application menu entry on Linux. Default <c>true</c>.</summary>
+        public AppBuilder WithMenuShortcut(bool enabled) { menuShortcut = enabled; return this; }
+
+        /// <summary>The files. A payload is published for each platform the engines build for.</summary>
+        public AppBuilder Content(Action<AppContentBuilder> configure)
+        {
+            configure(new AppContentBuilder(payloads));
+            return this;
+        }
+
+        public AppBuilder FileAssociation(string extension, string fileTypeName) { associations.Add(new FileAssociation(extension, fileTypeName)); return this; }
+
+        public AppBuilder UrlProtocol(string scheme, string text) { protocols.Add(new UrlProtocol(scheme, text)); return this; }
+
+        /// <summary>Windows-only settings. Runs after the shared ones, so it can also override them. Ignored without a Windows engine.</summary>
+        public AppBuilder Windows(Action<MsiBuilder> configure) { windows.Add(configure); return this; }
+
+        /// <summary>Linux-only settings. Runs after the shared ones, so it can also override them. Ignored without a Linux engine.</summary>
+        public AppBuilder Linux(Action<LinuxPackageBuilder> configure) { linux.Add(configure); return this; }
+
+        internal AppDefinition Build(InstallerContext context)
+        {
+            var msi = MsiBuilder.Create(name).WithValuesFrom(new MsiDefinition(name)
+            {
+                Manufacturer = publisher,
+                Description = description,
+                MainExecutable = executable == null ? null : executable + ".exe",
+                IconFile = icon == null ? null : PngIcon.ToIco(icon, context.IntermediateDirectory),
+                Payloads = payloads.ToList(),
+                FileAssociations = associations.ToList(),
+                UrlProtocols = protocols.ToList(),
+                Shortcuts = new ShortcutOptions { StartMenu = menuShortcut },
+            });
+            foreach (var configure in windows)
+                configure(msi);
+
+            var package = LinuxPackageBuilder.Create(name).WithValuesFrom(new LinuxPackageDefinition(name)
+            {
+                Description = description,
+                Maintainer = contact == null ? null : $"{publisher} <{contact}>",
+                MainExecutable = executable,
+                IconFile = icon,
+                MenuShortcut = menuShortcut,
+                Payloads = payloads.ToList(),
+                FileAssociations = associations.ToList(),
+                UrlProtocols = protocols.ToList(),
+            });
+            foreach (var configure in linux)
+                configure(package);
+
+            return new AppDefinition(msi.Build(), package.Build());
+        }
+
+        static string TrimExe(string file) =>
+            file.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) ? file.Substring(0, file.Length - 4) : file;
+    }
+
+    /// <summary>The files of an app. Used by <see cref="AppBuilder.Content"/>.</summary>
+    public sealed class AppContentBuilder
+    {
+        readonly List<PayloadSource> payloads;
+        internal AppContentBuilder(List<PayloadSource> payloads) => this.payloads = payloads;
+
+        /// <summary>Includes the published output of an <c>&lt;InstallerPayload&gt;</c> project.</summary>
+        public AppContentBuilder Payload(string payloadName, string? targetSubdirectory = null)
+        {
+            payloads.Add(PayloadSource.FromPayload(payloadName, targetSubdirectory));
+            return this;
+        }
+
+        /// <summary>Includes every file of a directory (recursively), the same on every platform.</summary>
+        public AppContentBuilder Directory(string sourceDirectory, string? targetSubdirectory = null)
+        {
+            payloads.Add(PayloadSource.FromDirectory(sourceDirectory, targetSubdirectory));
+            return this;
+        }
+    }
+
+    /// <summary>Wraps a .png in an .ico, which can hold one unchanged since Windows Vista.</summary>
+    static class PngIcon
+    {
+        public static string ToIco(string pngFile, string directory)
+        {
+            if (!File.Exists(pngFile) || !string.Equals(Path.GetExtension(pngFile), ".png", StringComparison.OrdinalIgnoreCase))
+                return pngFile; // validation reports it
+
+            var png = File.ReadAllBytes(pngFile);
+            if (png.Length < 24 || png[0] != 0x89 || png[1] != 'P')
+                throw new InstallerValidationException(new[] { new ValidationError("IK123", $"The icon '{pngFile}' is not a PNG file.") });
+            int Size(int offset) => (png[offset] << 24) | (png[offset + 1] << 16) | (png[offset + 2] << 8) | png[offset + 3];
+            int width = Size(16), height = Size(20);
+            if (width > 256 || height > 256)
+                throw new InstallerValidationException(new[] { new ValidationError("IK123", $"The icon '{pngFile}' is {width}x{height}. Use a .png of at most 256x256.") });
+
+            Directory.CreateDirectory(directory);
+            var path = Path.Combine(directory, Path.GetFileNameWithoutExtension(pngFile) + ".ico");
+            using (var writer = new BinaryWriter(File.Create(path)))
+            {
+                writer.Write((short)0); writer.Write((short)1); writer.Write((short)1); // reserved, type icon, one image
+                writer.Write((byte)(width % 256)); writer.Write((byte)(height % 256)); // 0 means 256
+                writer.Write((short)0); writer.Write((short)1); writer.Write((short)32); // palette and reserved, planes, bits per pixel
+                writer.Write(png.Length); writer.Write(22);
+                writer.Write(png);
+            }
+            return path;
+        }
+    }
+}

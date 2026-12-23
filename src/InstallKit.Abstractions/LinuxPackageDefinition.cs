@@ -35,6 +35,10 @@ namespace InstallKit
         /// <summary>The program to start, relative to the installed files. No <c>.exe</c>.</summary>
         public string? MainExecutable { get; set; }
 
+        /// <summary>Whether the app gets an application menu entry. Default <c>true</c>.</summary>
+        public bool MenuShortcut { get; set; } = true;
+
+        /// <summary>The formats to build. Empty means every format the project's Linux engines build.</summary>
         public IList<LinuxFormat> Formats { get; set; } = new List<LinuxFormat>();
 
         public IList<PayloadSource> Payloads { get; set; } = new List<PayloadSource>();
@@ -57,45 +61,6 @@ namespace InstallKit
     {
         public static LinuxPackageBuilder Create(string name) => new LinuxPackageBuilder().WithValuesFrom(new LinuxPackageDefinition(name));
 
-        /// <summary>Starts from an MSI: name, description, main executable, file associations and URL schemes. Not the files.</summary>
-        public static LinuxPackageBuilder From(MsiDefinition msi)
-        {
-            var package = new LinuxPackageDefinition(msi.Name)
-            {
-                Description = msi.Description,
-                MainExecutable = msi.MainExecutable != null && msi.MainExecutable.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)
-                    ? msi.MainExecutable.Substring(0, msi.MainExecutable.Length - 4) : msi.MainExecutable,
-                FileAssociations = msi.FileAssociations.ToList(),
-                UrlProtocols = msi.UrlProtocols.ToList(),
-            };
-            return new LinuxPackageBuilder().WithValuesFrom(package);
-        }
-
         public LinuxPackageBuilder WithFormats(params LinuxFormat[] formats) => WithFormats((IList<LinuxFormat>)formats.ToList());
-
-        public LinuxPackageBuilder Content(Action<LinuxContentBuilder> configure)
-        {
-            var payloads = new List<PayloadSource>();
-            configure(new LinuxContentBuilder(payloads));
-            return WithPayloads(payloads);
-        }
-    }
-
-    public sealed class LinuxContentBuilder
-    {
-        readonly List<PayloadSource> _payloads;
-        internal LinuxContentBuilder(List<PayloadSource> payloads) => _payloads = payloads;
-
-        public LinuxContentBuilder Payload(string payloadName, string? targetSubdirectory = null)
-        {
-            _payloads.Add(PayloadSource.FromPayload(payloadName, targetSubdirectory));
-            return this;
-        }
-
-        public LinuxContentBuilder Directory(string sourceDirectory, string? targetSubdirectory = null)
-        {
-            _payloads.Add(PayloadSource.FromDirectory(sourceDirectory, targetSubdirectory));
-            return this;
-        }
     }
 }

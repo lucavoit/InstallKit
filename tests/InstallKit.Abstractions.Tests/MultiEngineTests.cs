@@ -18,25 +18,52 @@ public class MultiEngineTests
         public string Name => name; public IReadOnlyCollection<LinuxFormat> Formats => formats;
         public string BuildPackage(LinuxPackageDefinition p, LinuxFormat f, InstallerContext c) => Touch(c, $"{p.ResolvedPackageName}.{p.MainExecutable}.{name}.{f}");
     }
-    static InstallerPlan Plan(params LinuxFormat[] formats)
+    static InstallerPlan Plan(bool contact = true)
     {
-        var dir = Directory.CreateTempSubdirectory().FullName; File.WriteAllText(Path.Combine(dir, "MyApp.exe"), ""); File.WriteAllText(Path.Combine(dir, "MyApp"), "");
+        var dir = Directory.CreateTempSubdirectory().FullName;
+        File.WriteAllText(Path.Combine(dir, "MyApp.exe"), "");
+        File.WriteAllText(Path.Combine(dir, "MyApp"), "");
+        var png = new byte[24]; new byte[] { 0x89, (byte)'P', (byte)'N', (byte)'G' }.CopyTo(png, 0); png[18] = 1; png[22] = 1; // 256x256
+        var icon = Path.Combine(dir, "icon.png"); File.WriteAllBytes(icon, png);
         var plan = new InstallerPlan(new InstallerContext(new Version(1, 2, 3), Path.Combine(dir, "out"), Path.Combine(dir, "obj"), "Release",
-            new Dictionary<string, string> { ["MyApp"] = dir, ["MyApp.Linux"] = dir }));
-        var app = plan.Msi(MsiBuilder.Create("My App").WithManufacturer("Contoso").WithUpgradeCode(Guid.NewGuid().ToString())
-            .WithMainExecutable("MyApp.exe").Content(c => c.Payload("MyApp")));
-        plan.Linux(LinuxPackageBuilder.From(app).WithFormats(formats).WithMaintainer("Contoso <support@contoso.com>")
-            .WithIconFile("icon.png").WithCategory("Utility").Content(c => c.Payload("MyApp.Linux")));
+            new Dictionary<string, string> { ["MyApp"] = dir, ["MyApp@linux-x64"] = dir }));
+        plan.App(AppBuilder.Create("My App")
+            .WithPublisher("Contoso", contact ? "support@contoso.com" : null)
+            .WithMainExecutable("MyApp")
+            .WithIcon(icon)
+            .Content(c => c.Payload("MyApp"))
+            .FileAssociation(".foo", "Foo document")
+            .Windows(w => w.WithUpgradeCode("0b6f9a8e-3c1d-4e57-9a43-6d2f1c8b7e10"))
+            .Linux(l => l.WithCategory("Utility")));
         return plan;
     }
-    [Fact] public void Each_output_goes_to_the_engine_that_builds_it()
+    static readonly Linux Nfpm = new("nfpm", LinuxFormat.Deb, LinuxFormat.Rpm);
+    static readonly Linux PupNet = new("pupnet", LinuxFormat.Deb, LinuxFormat.AppImage);
+    static string[] Build(params IInstallerEngine[] engines) => InstallerHost.Build(Plan(), engines).Select(o => Path.GetFileName(o)!).ToArray();
+
+    [Fact] public void One_windows_engine() => Assert.Equal(new[] { "MyApp.msi" }, Build(new Wix()));
+    [Fact] public void One_linux_engine() => Assert.Equal(new[] { "my-app.MyApp.nfpm.Deb", "my-app.MyApp.nfpm.Rpm" }, Build(Nfpm));
+    [Fact] public void Two_engines() => Assert.Equal(new[] { "MyApp.msi", "my-app.MyApp.nfpm.Deb", "my-app.MyApp.nfpm.Rpm" }, Build(new Wix(), Nfpm));
+    [Fact] public void Three_engines_build_each_format_once() =>
+        Assert.Equal(new[] { "MyApp.msi", "my-app.MyApp.nfpm.Deb", "my-app.MyApp.nfpm.Rpm", "my-app.MyApp.pupnet.AppImage" }, Build(new Wix(), Nfpm, PupNet));
+
+    [Fact] public void Shared_settings_reach_both_platforms()
     {
-        var o = InstallerHost.Build(Plan(LinuxFormat.Deb, LinuxFormat.Rpm, LinuxFormat.AppImage), new Wix(),
-            new Linux("nfpm", LinuxFormat.Deb, LinuxFormat.Rpm), new Linux("pupnet", LinuxFormat.Deb, LinuxFormat.AppImage));
-        Assert.Equal(new[] { "MyApp.msi", "my-app.MyApp.nfpm.Deb", "my-app.MyApp.nfpm.Rpm", "my-app.MyApp.pupnet.AppImage" }, o.Select(Path.GetFileName));
+        var plan = Plan(); InstallerHost.Build(plan, new Wix(), Nfpm);
+        var msi = Assert.Single(plan.Msis); var linux = Assert.Single(plan.LinuxPackages);
+        Assert.Equal("MyApp.exe", msi.MainExecutable); Assert.Equal("MyApp", linux.MainExecutable);
+        Assert.Equal("Contoso", msi.Manufacturer); Assert.Equal("Contoso <support@contoso.com>", linux.Maintainer);
+        Assert.EndsWith(".ico", msi.IconFile); Assert.EndsWith(".png", linux.IconFile);
+        Assert.Single(msi.FileAssociations); Assert.Single(linux.FileAssociations);
     }
-    [Fact] public void A_format_without_an_engine_is_an_error() =>
-        Assert.Contains("IK203", Assert.Throws<InstallerValidationException>(() => InstallerHost.Build(Plan(LinuxFormat.Flatpak), new Wix(), new Linux("nfpm", LinuxFormat.Deb))).Message);
-    [Fact] public void An_msi_without_a_windows_engine_is_an_error() =>
-        Assert.Contains("IK202", Assert.Throws<InstallerValidationException>(() => InstallerHost.Build(Plan(LinuxFormat.Deb), new Linux("nfpm", LinuxFormat.Deb))).Message);
+    [Fact] public void A_contact_is_only_needed_for_linux()
+    {
+        InstallerHost.Build(Plan(contact: false), new Wix());
+        Assert.Contains("IK124", Assert.Throws<InstallerValidationException>(() => InstallerHost.Build(Plan(contact: false), Nfpm)).Message);
+    }
+    [Fact] public void A_format_without_an_engine_is_an_error()
+    {
+        var plan = Plan(); plan.Linux(LinuxPackageBuilder.Create("Other").WithFormats(LinuxFormat.Flatpak));
+        Assert.Contains("IK203", Assert.Throws<InstallerValidationException>(() => InstallerHost.Build(plan, new Wix(), Nfpm)).Message);
+    }
 }

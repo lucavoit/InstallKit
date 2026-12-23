@@ -10,6 +10,8 @@
   <PropertyGroup>
     <InstallKitEngine Condition="'$(InstallKitEngine)' == ''">WixSharp</InstallKitEngine>
     <_InstallKitEngines>;$(InstallKitEngine.Replace(' ', ''));</_InstallKitEngines>
+    <_InstallKitWindows Condition="$(_InstallKitEngines.Contains(';WixSharp;')) or $(_InstallKitEngines.Contains(';WixSharpCore;'))">true</_InstallKitWindows>
+    <_InstallKitLinux Condition="$(_InstallKitEngines.Contains(';Nfpm;')) or $(_InstallKitEngines.Contains(';PupNet;'))">true</_InstallKitLinux>
     <TargetFramework Condition="'$(TargetFramework)' == '' and $(_InstallKitEngines.Contains(';WixSharp;'))">net48</TargetFramework>
     <TargetFramework Condition="'$(TargetFramework)' == '' and $(_InstallKitEngines.Contains(';WixSharpCore;'))">net10.0-windows</TargetFramework>
     <TargetFramework Condition="'$(TargetFramework)' == ''">net10.0</TargetFramework>
@@ -278,10 +280,18 @@
            Text="The version '$(InstallKitVersion)' does not fit an MSI version: major and minor can be at most 255 and the build number at most 65535 (here $(_IkMajor).$(_IkMinor).$(_IkBuild)). A counter such as a pipeline build id or a date such as 20241114 can exceed that. Keep the counter in the revision field (1.2.0.123, which MSI ignores when comparing) and bump the build number with each release, or fold the counter into the minor and build fields." />
   </Target>
 
+  <!-- One entry per payload and platform. The Windows one keeps the name and properties of the item. The Linux one is
+       "<Name>@linux-x64" and takes the same properties with its own runtime identifier, so an app is listed once. -->
   <Target Name="InstallKitPublishPayloads">
     <ItemGroup>
-      <_InstallKitPayload Include="@(InstallerPayload)">
+      <_InstallKitNamed Include="@(InstallerPayload)">
         <Name Condition="'%(InstallerPayload.Name)' == ''">%(InstallerPayload.Filename)</Name>
+      </_InstallKitNamed>
+      <_InstallKitPayload Include="@(_InstallKitNamed)" Condition="'$(_InstallKitWindows)' == 'true'" />
+      <_InstallKitPayload Include="@(_InstallKitNamed)" Condition="'$(_InstallKitLinux)' == 'true'">
+        <Name>%(_InstallKitNamed.Name)@linux-x64</Name>
+        <PublishProperties>SelfContained=true;%(_InstallKitNamed.PublishProperties);RuntimeIdentifier=linux-x64</PublishProperties>
+        <Linux>true</Linux>
       </_InstallKitPayload>
       <_InstallKitPayload>
         <PublishDir>$(InstallKitPayloadDir)%(Name)\</PublishDir>
@@ -292,12 +302,17 @@
     <RemoveDir Directories="@(_InstallKitPayload->'%(PublishDir)')" />
 
     <!-- Restore runs as its own call (unique session id) so publish sees the restored assets. -->
-    <MSBuild Projects="@(_InstallKitPayload)"
+    <MSBuild Projects="@(_InstallKitPayload)" Condition="'%(_InstallKitPayload.Linux)' != 'true'"
              Targets="Restore"
              Properties="Configuration=$(Configuration);MSBuildRestoreSessionId=$([System.Guid]::NewGuid());%(PublishProperties)" />
-    <MSBuild Projects="@(_InstallKitPayload)"
+    <MSBuild Projects="@(_InstallKitPayload)" Condition="'%(_InstallKitPayload.Linux)' != 'true'"
              Targets="Publish"
              Properties="Configuration=$(Configuration);PublishDir=%(PublishDir);%(PublishProperties)" />
+
+    <!-- The same app for a second platform, in its own process: MSBuild keeps the restore result of the first platform in memory
+         for the whole build and would fail with NETSDK1047. -->
+    <Exec Condition="'%(_InstallKitPayload.Linux)' == 'true'"
+          Command="dotnet publish &quot;%(_InstallKitPayload.FullPath)&quot; -nologo &quot;-p:Configuration=$(Configuration);PublishDir=%(PublishDir);%(PublishProperties)&quot;" />
 
     <WriteLinesToFile File="$(InstallKitPayloadManifest)" Overwrite="true"
                       Lines="@(_InstallKitPayload->'%(Name)=%(PublishDir)')" />

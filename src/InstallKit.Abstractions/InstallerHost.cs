@@ -57,6 +57,10 @@ namespace InstallKit
         public static IReadOnlyList<string> Build(InstallerPlan plan, params IInstallerEngine[] engines)
         {
             var windows = engines.OfType<IWindowsEngine>().FirstOrDefault();
+            var linux = engines.OfType<ILinuxEngine>().ToList();
+            plan.ExpandApps(windows != null, linux.Count > 0);
+            foreach (var package in plan.LinuxPackages.Where(p => p.Formats.Count == 0))
+                package.Formats = linux.SelectMany(e => e.Formats).Distinct().ToList();
             CheckEngines(plan, engines, windows);
             if (windows != null)
                 ApplyCapabilities(plan, windows);
