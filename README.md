@@ -1,4 +1,4 @@
-# InstallKit
+# ![InstallKit](https://raw.githubusercontent.com/lucavoit/InstallKit/main/assets/banner.png)
 
 [![NuGet](https://img.shields.io/nuget/vpre/InstallKit.Sdk?label=InstallKit.Sdk)](https://www.nuget.org/packages/InstallKit.Sdk)
 [![NuGet downloads](https://img.shields.io/nuget/dt/InstallKit.Sdk)](https://www.nuget.org/packages/InstallKit.Sdk)
