@@ -9,19 +9,21 @@
   <Import Project="..\..\src\InstallKit.Sdk\Sdk\Sdk.props" />
 
   <PropertyGroup>
-    <!-- On Linux, build with -p:InstallKitEngine=Nfpm: MSIs need Windows. -->
-    <InstallKitEngine Condition="'$(InstallKitEngine)' == ''">WixSharp;Nfpm</InstallKitEngine>
+    <!-- MSIs need Windows, and AppImages and Flatpaks need Linux. The .deb and .rpm build on both. -->
+    <InstallKitEngine Condition="'$(InstallKitEngine)' == '' and '$(OS)' == 'Windows_NT'">WixSharp;Nfpm</InstallKitEngine>
+    <InstallKitEngine Condition="'$(InstallKitEngine)' == ''">Nfpm;PupNet</InstallKitEngine>
   </PropertyGroup>
 
   <ItemGroup>
-    <!-- Listed once: published for win-x64, and again for linux-x64 because of the Nfpm engine. -->
+    <!-- Listed once: published for win-x64, and again for linux-x64 because of the Linux engines. -->
     <InstallerPayload Include="..\HelloDesktop\HelloDesktop.csproj"
                       PublishProperties="RuntimeIdentifier=win-x64;SelfContained=true" />
   </ItemGroup>
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\InstallKit.WixSharp\InstallKit.WixSharp.csproj" Condition="$(InstallKitEngine.Contains('WixSharp'))" />
-    <ProjectReference Include="..\..\src\InstallKit.Nfpm\InstallKit.Nfpm.csproj" />
+    <ProjectReference Include="..\..\src\InstallKit.Nfpm\InstallKit.Nfpm.csproj" Condition="$(InstallKitEngine.Contains('Nfpm'))" />
+    <ProjectReference Include="..\..\src\InstallKit.PupNet\InstallKit.PupNet.csproj" Condition="$(InstallKitEngine.Contains('PupNet'))" />
     <!-- In this repo the generator comes from source; the InstallKit.Abstractions package ships it automatically. -->
     <ProjectReference Include="..\..\src\InstallKit.Generators\InstallKit.Generators.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
   </ItemGroup>

@@ -8,6 +8,7 @@
 | `src/InstallKit.WixSharp` | The default engine: maps the model to WixSharp v2 on .NET Framework 4.8. |
 | `src/InstallKit.WixSharp.Core` | Preview engine on WixSharp.Core (.NET 10). It compiles the same engine source. |
 | `src/InstallKit.Nfpm` | Linux engine: writes an nFPM config and runs the bundled nFPM to build `.deb` and `.rpm`. |
+| `src/InstallKit.PupNet` | Linux engine: writes a PupNet config and runs the PupNet the user installed to build AppImages and Flatpaks. |
 | `src/InstallKit.Sdk` | MSBuild SDK: publishes payloads, restores the pinned `wix` tool, runs the installer program. |
 | `templates/` | `dotnet new installkit` project template (generates the upgrade codes for you). |
 | `pipelines/` | Azure DevOps step, job and stage templates. |

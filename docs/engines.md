@@ -2,7 +2,7 @@
 
 ← [What target machines need](target-machines.md) · [Docs index](README.md) · [Windows and Linux from one project](linux.md) →
 
-MSIs and bundles are built by **one** of two WixSharp engines, chosen with a single property. Your installer code stays the same either way. A third engine, `Nfpm`, builds Linux packages and can be listed next to either: `WixSharp;Nfpm`. See [Windows and Linux from one project](linux.md).
+MSIs and bundles are built by **one** of two WixSharp engines, chosen with a single property. Your installer code stays the same either way. Two more engines build Linux packages: `Nfpm` (`.deb` and `.rpm`) can be listed next to either, as in `WixSharp;Nfpm`, and `PupNet` (AppImage and Flatpak) runs on Linux. See [Windows and Linux from one project](linux.md).
 
 ```xml
 <PropertyGroup>

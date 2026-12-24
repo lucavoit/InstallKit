@@ -38,6 +38,18 @@ namespace InstallKit
         /// <summary>Whether the app gets an application menu entry. Default <c>true</c>.</summary>
         public bool MenuShortcut { get; set; } = true;
 
+        /// <summary>
+        /// Identifies the app to Flatpak, for example <c>com.contoso.MyApp</c>. Never change it: Flatpak would see another app.
+        /// Without one, no Flatpak is built unless <see cref="Formats"/> asks for it.
+        /// </summary>
+        public string? AppId { get; set; }
+
+        /// <summary>What a Flatpak may use besides the display and the graphics card, for example <c>--share=network</c>.</summary>
+        public IList<string> FlatpakPermissions { get; set; } = new List<string>();
+
+        /// <summary>Version of the Freedesktop runtime a Flatpak runs on.</summary>
+        public string FlatpakRuntimeVersion { get; set; } = "26.08";
+
         /// <summary>The formats to build. Empty means every format the project's Linux engines build.</summary>
         public IList<LinuxFormat> Formats { get; set; } = new List<LinuxFormat>();
 
@@ -66,6 +78,9 @@ namespace InstallKit
         public IReadOnlyList<string> SuggestedPackages => suggestedPackages;
 
         public string ResolvedPackageName => string.IsNullOrWhiteSpace(PackageName) ? PackageNameOf(Name) : PackageName!;
+
+        /// <summary>Whether the format is one file with everything in it, which has no separate packages for features and no dependencies.</summary>
+        internal static bool IsSingleFile(LinuxFormat format) => format == LinuxFormat.AppImage || format == LinuxFormat.Flatpak;
 
         internal static string PackageNameOf(string name) => Regex.Replace(name.ToLowerInvariant(), "[^a-z0-9]+", "-").Trim('-');
 
@@ -150,6 +165,16 @@ namespace InstallKit
         public LinuxPackageBuilder WithDependency(LinuxFormat format, string packageName)
         {
             MsiBuilder.ListOf(Dependencies, WithDependencies).Add(new LinuxDependency(format, packageName));
+            return this;
+        }
+
+        /// <summary>
+        /// Lets the Flatpak use something outside its sandbox. Without permissions it can only show windows.
+        /// </summary>
+        /// <param name="permission">As in <c>flatpak build-finish</c>, for example <c>--share=network</c> or <c>--filesystem=home</c>.</param>
+        public LinuxPackageBuilder WithFlatpakPermission(string permission)
+        {
+            MsiBuilder.ListOf(FlatpakPermissions, WithFlatpakPermissions).Add(permission);
             return this;
         }
 

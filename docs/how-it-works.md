@@ -23,13 +23,14 @@ Validation errors use MSBuild's format (`error IK101: ...`), so they appear in V
 | `Version` / `InstallKitVersion` | `1.0.0` | Prerelease and `+metadata` suffixes are dropped. |
 | `InstallKitOutputDir` | `bin/installer/$(Configuration)/` | |
 | `InstallKitBuildOnBuild` | `false` | Opt in with `true` (in the project, or `-p:InstallKitBuildOnBuild=true` in the pipeline) to publish the payloads and build the MSI on every `dotnet build`. Off by default, so building a solution does not publish payloads or need Windows. |
+| `InstallKitAppImageToolDir` | empty | Folder with `appimagetool-x86_64.AppImage` and `runtime-x86_64`, for the `PupNet` engine without internet access. By default both are downloaded once to `~/.cache/installkit`. |
 | `InstallKitToolManifest` | empty | Path of the tool manifest that pins `wix`. By default `.config/dotnet-tools.json`, or a `dotnet-tools.json` in a parent folder. |
 | `InstallKitSuppressWixNotice` | `false` | Hides the information about the WiX 6 Open Source Maintenance Fee EULA. |
 | `InstallKitRestoreTools` | `true` | Runs `dotnet tool restore` when the manifest changed (skipped while `obj/installkit/toolrestore.stamp` is newer than it). |
 | `InstallKitEmitSource` | `true` | Keeps the generated `.wxs`. |
 | `InstallKitSignCommand` | empty | See [Signing](signing.md). |
 | `InstallKitAcceptWixEula` | empty | `wix7` accepts the WiX 7 EULA. See [WiX version and licence](wix-licence.md). |
-| `InstallKitEngine` | `WixSharp` | `WixSharp` or `WixSharpCore`, `Nfpm` for Linux packages, or a list such as `WixSharp;Nfpm`. See [Engines](engines.md). |
+| `InstallKitEngine` | `WixSharp` | `WixSharp` or `WixSharpCore`, `Nfpm` or `PupNet` for Linux packages, or a list such as `WixSharp;Nfpm`. See [Engines](engines.md). |
 
 To add your own steps, hook targets onto `InstallKitBuild`: `BeforeTargets="InstallKitBuild"` or `AfterTargets="InstallKitBuild"`. `@(InstallerOutput)` holds the built files.
 

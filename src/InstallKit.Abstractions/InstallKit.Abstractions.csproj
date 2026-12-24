@@ -27,5 +27,8 @@
   </ItemGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="InstallKit.Abstractions.Tests" />
+    <!-- The Linux engines share LinuxPackageFiles. -->
+    <InternalsVisibleTo Include="InstallKit.Nfpm" />
+    <InternalsVisibleTo Include="InstallKit.PupNet" />
   </ItemGroup>
 </Project>
