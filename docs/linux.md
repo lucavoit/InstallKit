@@ -117,7 +117,7 @@ flatpak install --user flathub org.freedesktop.Platform//26.08 org.freedesktop.S
 
 - **Flatpak permissions:** the app can show windows and use the graphics card. Everything else needs a [permission](https://docs.flatpak.org/en/latest/sandbox-permissions.html), **including internet access**. File dialogs work without one if the app uses those of the desktop, as Avalonia does.
 - **Flatpak runtime:** a new version comes out every August and is supported for about two years. Change it with `.WithFlatpakRuntimeVersion("26.08")`.
-- **Optional features:** those installed by default are included. The others are left out, because there is no second package to put them in.
+- **Optional features:** those installed by default are included. For each other feature you get a second `.flatpak`, `my-app-samples-1.2.3-x86_64.flatpak`, which works only with the app version it was built with. Install it with `flatpak install --user ./my-app-samples-1.2.3-x86_64.flatpak`, and remove it with `flatpak uninstall com.contoso.MyApp.Samples`. The feature needs a folder of its own (`IK414`), which stays there empty without the feature. An AppImage has no add-ons, so there the feature is left out.
 - **More commands:** `flatpak run --command=my-tool com.contoso.MyApp`. An AppImage only starts the main executable.
 - **Dependencies:** `.WithDependency(...)` has no effect. An AppImage uses the system's `libicu` and `fontconfig`, which desktop systems normally have. `SelfContained=false` is an error (`IK412`).
 - **Menu entry and file types:** a Flatpak adds them when it is installed. An AppImage carries them, but only adds them with a tool such as AppImageLauncher.

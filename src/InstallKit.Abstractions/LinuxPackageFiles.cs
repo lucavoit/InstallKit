@@ -29,6 +29,20 @@ namespace InstallKit
             return files;
         }
 
+        /// <summary>The deepest folder that has every file of the package, without slashes at the ends. Empty when that is the install folder.</summary>
+        internal static string CommonFolder(LinuxPackageDefinition package, InstallerContext context)
+        {
+            string[]? common = null;
+            foreach (var file in Payload(package, context).Keys)
+            {
+                var folders = file.Split('/');
+                common = common == null
+                    ? folders.Take(folders.Length - 1).ToArray()
+                    : common.Take(folders.Length - 1).TakeWhile((folder, i) => folder == folders[i]).ToArray();
+            }
+            return string.Join("/", common ?? new string[0]);
+        }
+
         /// <summary>A Linux program or a script with a #! line. Shared libraries (.so) need no execute permission.</summary>
         internal static bool IsProgram(string file)
         {

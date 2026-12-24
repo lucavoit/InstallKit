@@ -141,6 +141,7 @@ Every message has the form `InstallKit : error IKxxx: ...` (or `warning`), so it
 | `IK411` | error | … has no main executable, which an AppImage and a Flatpak need |
 | `IK412` | error | … needs an installed .NET runtime, which an AppImage and a Flatpak can't ask for (remove `SelfContained=false`) |
 | `IK413` | error | …: '…' is not a Flatpak permission or runtime version |
+| `IK414` | error | …: the files of '…' are not in one folder of their own, which a Flatpak needs for a feature that is not installed by default |
 | `IK420` | error | PupNet is not installed (`dotnet tool install KuiperZone.PupNet`) |
 | `IK421` | error | Building a Flatpak needs `flatpak` and `flatpak-builder` |
 | `IK422` | error | Building a Flatpak needs the Freedesktop runtime; the message has the command that installs it |

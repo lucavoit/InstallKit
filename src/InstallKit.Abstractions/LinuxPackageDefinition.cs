@@ -69,18 +69,21 @@ namespace InstallKit
         public IList<LinuxCommand> Commands { get; set; } = new List<LinuxCommand>();
 
         LinuxPackageDefinition? mainPackage;
-        IReadOnlyList<string> suggestedPackages = new string[0];
+        IReadOnlyList<LinuxPackageDefinition> featurePackages = new LinuxPackageDefinition[0];
 
         /// <summary>For the package of an optional feature: the package it belongs to and installs its files into. Otherwise <c>null</c>.</summary>
         public LinuxPackageDefinition? MainPackage => mainPackage;
 
         /// <summary>Names of the feature packages to suggest to users of this one.</summary>
-        public IReadOnlyList<string> SuggestedPackages => suggestedPackages;
+        public IReadOnlyList<string> SuggestedPackages => featurePackages.Select(p => p.ResolvedPackageName).ToList();
+
+        /// <summary>The packages of the features that are not part of this one.</summary>
+        internal IReadOnlyList<LinuxPackageDefinition> FeaturePackages => featurePackages;
 
         public string ResolvedPackageName => string.IsNullOrWhiteSpace(PackageName) ? PackageNameOf(Name) : PackageName!;
 
-        /// <summary>Whether the format is one file with everything in it, which has no separate packages for features and no dependencies.</summary>
-        internal static bool IsSingleFile(LinuxFormat format) => format == LinuxFormat.AppImage || format == LinuxFormat.Flatpak;
+        /// <summary>Whether the format brings everything the app needs, so it can't depend on packages of the distribution.</summary>
+        internal static bool IsSelfContained(LinuxFormat format) => format == LinuxFormat.AppImage || format == LinuxFormat.Flatpak;
 
         internal static string PackageNameOf(string name) => Regex.Replace(name.ToLowerInvariant(), "[^a-z0-9]+", "-").Trim('-');
 
@@ -115,7 +118,7 @@ namespace InstallKit
                 var files = new HashSet<string>(package.Payloads.SelectMany(p => InstallerValidator.LinuxFiles(p, context)).Select(f => f.Key), StringComparer.Ordinal);
                 package.Commands = Commands.Where(c => files.Contains(c.Executable)).ToList();
             }
-            main.suggestedPackages = packages.Skip(1).Select(p => p.ResolvedPackageName).ToList();
+            main.featurePackages = packages.Skip(1).ToList();
             return packages;
         }
 

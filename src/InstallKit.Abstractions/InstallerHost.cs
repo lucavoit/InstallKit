@@ -101,9 +101,9 @@ namespace InstallKit
             {
                 foreach (var format in package.Formats)
                 {
-                    if (LinuxPackageDefinition.IsSingleFile(format) && package.MainPackage != null)
+                    if (format == LinuxFormat.AppImage && package.MainPackage != null)
                     {
-                        Console.WriteLine($"InstallKit: '{package.Name}' is not in the {format}, because the feature is not installed by default.");
+                        Console.WriteLine($"InstallKit: '{package.Name}' is not in the AppImage, because the feature is not installed by default and an AppImage has no add-ons.");
                         continue;
                     }
 

@@ -30,9 +30,10 @@ namespace InstallKit.PupNet
         {
             if (!RuntimeInformation.IsOSPlatform(OSPlatform.Linux))
                 throw Error("IK007", "PupNet builds AppImages and Flatpaks on Linux only.");
+            var extension = package.MainPackage != null;
             var pupnet = FindPupNet();
             if (format == LinuxFormat.Flatpak)
-                CheckFlatpak(package.FlatpakRuntimeVersion);
+                CheckFlatpak((package.MainPackage ?? package).FlatpakRuntimeVersion);
 
             var work = Path.GetFullPath(Path.Combine(context.IntermediateDirectory, "pupnet", package.ResolvedPackageName, format.ToString().ToLowerInvariant()));
             if (Directory.Exists(work))
@@ -41,7 +42,10 @@ namespace InstallKit.PupNet
 
             var tools = Environment.GetEnvironmentVariable(AppImageToolVariable);
             var runtime = string.IsNullOrWhiteSpace(tools) ? null : Path.Combine(tools!, "runtime-x86_64");
-            PupNetConfig.Write(package, context, work, File.Exists(runtime) ? runtime : null);
+            if (extension)
+                PupNetConfig.WriteExtension(package, context, work);
+            else
+                PupNetConfig.Write(package, format, context, work, File.Exists(runtime) ? runtime : null);
             Run("chmod", new[] { "+x", Path.Combine(work, PupNetConfig.ScriptFile) });
 
             // PupNet works in a short folder of its own and reads the config through a link in it. It can't run a script whose path has
@@ -57,7 +61,9 @@ namespace InstallKit.PupNet
                 {
                     Path.Combine(link, PupNetConfig.ConfigFile), "--kind", format.ToString().ToLowerInvariant(), "--runtime", "linux-x64", "--output", file, "--skip-yes",
                 });
-                Run(pupnet.Program, arguments, pupnet.Directory, environment =>
+                if (extension)
+                    Run(Path.Combine(work, PupNetConfig.ScriptFile), new string[0], null, environment => environment["TMPDIR"] = temp);
+                else Run(pupnet.Program, arguments, pupnet.Directory, environment =>
                 {
                     environment["TMPDIR"] = temp;
                     environment["APPIMAGE_EXTRACT_AND_RUN"] = "1"; // appimagetool is an AppImage, and build machines often lack FUSE
@@ -67,7 +73,7 @@ namespace InstallKit.PupNet
 
                 var built = Path.Combine(work, "out", file);
                 if (!File.Exists(built))
-                    throw new InvalidOperationException($"PupNet did not write '{built}'.");
+                    throw new InvalidOperationException($"{(extension ? "flatpak" : "PupNet")} did not write '{built}'.");
                 var output = Path.Combine(context.OutputDirectory, file);
                 File.Delete(output);
                 File.Move(built, output);

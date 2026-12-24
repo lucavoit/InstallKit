@@ -48,7 +48,7 @@ public class PupNetEngineTests : IDisposable
     Dictionary<string, string> Write(Action<LinuxPackageBuilder>? configure = null, string version = "1.2.3")
     {
         var directory = Directory.CreateDirectory(Path.Combine(_root, "work")).FullName;
-        PupNetConfig.Write(Package(configure).Build(), Context(version), directory, null);
+        PupNetConfig.Write(Package(configure).Build(), LinuxFormat.Flatpak, Context(version), directory, null);
         return Directory.GetFiles(directory).ToDictionary(f => Path.GetFileName(f), File.ReadAllText);
     }
 
@@ -150,16 +150,53 @@ public class PupNetEngineTests : IDisposable
         Assert.Contains("IK412", ErrorOf(_ => { }));
     }
 
-    [Fact]
-    public void A_feature_that_is_off_by_default_is_left_out()
+    Action<LinuxPackageBuilder> Extra(string? folder)
     {
         var extra = Directory.CreateDirectory(Path.Combine(_root, "extra")).FullName;
-        File.WriteAllText(Path.Combine(extra, "a.txt"), "");
-
-        var outputs = Build(p => p.Feature("Extra", null, f => f.Directory(extra, "extra"), installedByDefault: false));
-
-        Assert.Equal(["my-app-1.2.3-x86_64.AppImage", "my-app-1.2.3-x86_64.flatpak"], outputs.Select(Path.GetFileName));
+        File.WriteAllText(Path.Combine(extra, "a.sh"), "#!/bin/sh");
+        return p => p.Feature("Extra files", null, f => f.Directory(extra, folder), installedByDefault: false);
     }
+
+    [Fact]
+    public void A_feature_that_is_off_by_default_gets_its_own_Flatpak_but_no_AppImage() =>
+        Assert.Equal(["my-app-1.2.3-x86_64.AppImage", "my-app-1.2.3-x86_64.flatpak", "my-app-extra-files-1.2.3-x86_64.flatpak"],
+            Build(Extra("more/extra")).Select(Path.GetFileName));
+
+    [Fact]
+    public void The_app_and_the_extension_of_a_feature_fit_together()
+    {
+        var context = Context("1.2.3-rc1");
+        var parts = Package(p => { Extra("more/extra")(p); p.WithCommand("extra", "more/extra/a.sh"); }).Build().Split(context);
+        string Read(LinuxPackageDefinition part, Action<string> write, string file)
+        {
+            var directory = Directory.CreateDirectory(Path.Combine(_root, part.ResolvedPackageName)).FullName;
+            write(directory);
+            return File.ReadAllText(Path.Combine(directory, file));
+        }
+
+        var config = Read(parts[0], d => PupNetConfig.Write(parts[0], LinuxFormat.Flatpak, context, d, null), "app.pupnet.conf");
+        Assert.Contains("--extension=com.contoso.MyApp.ExtraFiles=directory=bin/_app/more/extra\n", config);
+        Assert.Contains("--extension=com.contoso.MyApp.ExtraFiles=version=1.2.3-rc1\n", config);
+        var script = File.ReadAllText(Path.Combine(_root, "my-app", "copy-files.sh"));
+        Assert.Contains("mkdir -p \"$app\"/'more/extra'\n", script);
+        Assert.Contains("ln -s '_app/more/extra/a.sh' \"$bin\"/'extra'\n", script);
+        Assert.DoesNotContain("install -m 755 '" + Path.Combine(_root, "extra"), script);
+
+        Read(parts[0], d => PupNetConfig.Write(parts[0], LinuxFormat.AppImage, context, d, null), "app.pupnet.conf");
+        Assert.DoesNotContain("extra", File.ReadAllText(Path.Combine(_root, "my-app", "copy-files.sh")));
+
+        Assert.Contains("name=com.contoso.MyApp.ExtraFiles\n\n[ExtensionOf]\nref=app/com.contoso.MyApp/x86_64/master\n",
+            Read(parts[1], d => PupNetConfig.WriteExtension(parts[1], context, d), "metadata"));
+    }
+
+    [Theory]
+    [InlineData(null)] // in the install folder itself
+    [InlineData("data")] // the app has files there
+    public void The_extension_of_a_feature_needs_its_own_folder(string? folder) => Assert.Contains("IK414", ErrorOf(Extra(folder)));
+
+    [Fact]
+    public void An_app_with_extensions_has_no_dash_in_its_id() =>
+        Assert.Contains("IK410", ErrorOf(p => { Extra("extra")(p); p.WithAppId("com.contoso.My-App"); }));
 
     /// <summary>Runs the engine with a small script in place of PupNet that only calls the copy script, as PupNet does.</summary>
     [Fact]

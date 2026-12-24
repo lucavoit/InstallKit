@@ -59,7 +59,16 @@ if [ "$only" != appimage ]; then
   permissions=$(flatpak info --user --show-permissions $id)
   [[ "$permissions" == *x11* && "$permissions" != *network* ]] || fail "the Flatpak has other permissions: $permissions"
   check_window flatpak run --user $id
+  example=/app/bin/_app/examples/first.hello
+  has_example() { flatpak run --user --command=test $id -f $example; }
+  ! has_example || fail "a feature that is off by default is in the Flatpak"
+  flatpak install --user -y --noninteractive --bundle "$folder"/hello-desktop-examples-[0-9]*.flatpak
+  has_example || fail "the feature's Flatpak did not add its files"
+  flatpak uninstall --user -y --noninteractive $id.Examples
+  ! has_example || fail "removing the feature left its files"
+  flatpak install --user -y --noninteractive --bundle "$folder"/hello-desktop-examples-[0-9]*.flatpak
   flatpak uninstall --user -y --noninteractive $id
+  [[ "$(flatpak list --user --all --columns=application)" != *$id* ]] || fail "the feature is left after uninstalling the app"
   [ ! -e "$exports/applications/$id.desktop" ] || fail "the menu entry is left after uninstalling"
   echo "OK: $(basename "$flatpak")"
 fi

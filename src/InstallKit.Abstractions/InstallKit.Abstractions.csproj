@@ -30,5 +30,6 @@
     <!-- The Linux engines share LinuxPackageFiles. -->
     <InternalsVisibleTo Include="InstallKit.Nfpm" />
     <InternalsVisibleTo Include="InstallKit.PupNet" />
+    <InternalsVisibleTo Include="InstallKit.PupNet.Tests" />
   </ItemGroup>
 </Project>

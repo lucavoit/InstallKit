@@ -263,12 +263,12 @@ namespace InstallKit
                     errors.Add(new ValidationError("IK403", $"{label}: the icon '{package.IconFile}' must be a .png or .svg file."));
             }
 
-            if (package.Formats.Any(LinuxPackageDefinition.IsSingleFile))
-                CheckSingleFile(errors, package, context, label);
+            if (package.Formats.Any(LinuxPackageDefinition.IsSelfContained))
+                CheckSelfContained(errors, package, context, label);
         }
 
         /// <summary>What an AppImage and a Flatpak need besides the rest.</summary>
-        static void CheckSingleFile(List<ValidationError> errors, LinuxPackageDefinition package, InstallerContext context, string label)
+        static void CheckSelfContained(List<ValidationError> errors, LinuxPackageDefinition package, InstallerContext context, string label)
         {
             // The rules of Flatpak: at least three parts, and a dash only in the last one. PupNet also refuses '_'.
             const string part = "[A-Za-z][A-Za-z0-9]*";
@@ -296,6 +296,7 @@ namespace InstallKit
                     errors.Add(new ValidationError("IK413", $"{label}: '{permission}' is not a Flatpak permission. Write one per call, for example .WithFlatpakPermission(\"--share=network\")."));
                 if (!System.Text.RegularExpressions.Regex.IsMatch(package.FlatpakRuntimeVersion ?? string.Empty, @"^[0-9A-Za-z.]+\z"))
                     errors.Add(new ValidationError("IK413", $"{label}: '{package.FlatpakRuntimeVersion}' is not a version of the Freedesktop runtime. Use one such as 26.08."));
+                CheckFlatpakExtensions(errors, package, context, label);
             }
 
             if (File.Exists(package.IconFile) && string.Equals(Path.GetExtension(package.IconFile), ".png", StringComparison.OrdinalIgnoreCase))
@@ -303,6 +304,24 @@ namespace InstallKit
                 var (width, height) = PngIcon.Size(package.IconFile!);
                 if (width != height || !new[] { 16, 24, 32, 48, 64, 96, 128, 256, 512 }.Contains(width))
                     errors.Add(new ValidationError("IK403", $"{label}: the icon '{package.IconFile}' is {width}x{height}. An AppImage and a Flatpak need a square .png of 16, 24, 32, 48, 64, 96, 128, 256 or 512 pixels, or an .svg."));
+            }
+        }
+
+        /// <summary>A feature that is off by default becomes a Flatpak extension, which is mounted over one folder of the app.</summary>
+        static void CheckFlatpakExtensions(List<ValidationError> errors, LinuxPackageDefinition package, InstallerContext context, string label)
+        {
+            var packages = package.Split(context);
+            if (packages.Count == 1)
+                return;
+
+            if (package.AppId?.Contains("-") == true)
+                errors.Add(new ValidationError("IK410", $"{label}: the app ID '{package.AppId}' has a dash, which Flatpak doesn't allow for an app with optional features. Leave it out."));
+
+            foreach (var feature in packages.Skip(1))
+            {
+                var folder = LinuxPackageFiles.CommonFolder(feature, context);
+                if (folder.Length == 0 || packages.Any(p => p != feature && LinuxPackageFiles.Payload(p, context).Keys.Any(f => f.StartsWith(folder + "/", StringComparison.Ordinal))))
+                    errors.Add(new ValidationError("IK414", $"{label}: the files of '{feature.Name}' are not in one folder of their own, which a Flatpak needs for a feature that is not installed by default. Give the feature a folder, for example .Payload(\"Worker\", \"worker\")."));
             }
         }
 
