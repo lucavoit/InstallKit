@@ -37,28 +37,29 @@ namespace InstallKit.PupNet
             var work = Path.GetFullPath(Path.Combine(context.IntermediateDirectory, "pupnet", package.ResolvedPackageName, format.ToString().ToLowerInvariant()));
             if (Directory.Exists(work))
                 Directory.Delete(work, true);
-            var temp = Path.Combine(work, "tmp");
-            Directory.CreateDirectory(temp);
+            Directory.CreateDirectory(work);
 
             var tools = Environment.GetEnvironmentVariable(AppImageToolVariable);
             var runtime = string.IsNullOrWhiteSpace(tools) ? null : Path.Combine(tools!, "runtime-x86_64");
             PupNetConfig.Write(package, context, work, File.Exists(runtime) ? runtime : null);
             Run("chmod", new[] { "+x", Path.Combine(work, PupNetConfig.ScriptFile) });
 
-            // PupNet can't run a script whose path has a space, so it gets such a folder through a link.
-            var link = work.Any(char.IsWhiteSpace) ? Path.Combine(Path.GetTempPath(), "installkit-" + Guid.NewGuid().ToString("N")) : null;
-            if (link != null)
-                Run("ln", new[] { "-s", work, link });
+            // PupNet works in a short folder of its own and reads the config through a link in it. It can't run a script whose path has
+            // a space, flatpak-builder fails when the path is too long, and two builds of an app would share PupNet's default folder.
+            var temp = Path.Combine(Path.GetTempPath(), "installkit-" + Guid.NewGuid().ToString("N").Substring(0, 8));
+            Directory.CreateDirectory(temp);
             try
             {
+                var link = Path.Combine(temp, "config");
+                Run("ln", new[] { "-s", work, link });
                 var file = PupNetConfig.FileName(package, format, context);
                 var arguments = pupnet.Arguments.Concat(new[]
                 {
-                    Path.Combine(link ?? work, PupNetConfig.ConfigFile), "--kind", format.ToString().ToLowerInvariant(), "--runtime", "linux-x64", "--output", file, "--skip-yes",
+                    Path.Combine(link, PupNetConfig.ConfigFile), "--kind", format.ToString().ToLowerInvariant(), "--runtime", "linux-x64", "--output", file, "--skip-yes",
                 });
                 Run(pupnet.Program, arguments, pupnet.Directory, environment =>
                 {
-                    environment["TMPDIR"] = temp; // PupNet's own folder name only has the app ID, so two builds would share it
+                    environment["TMPDIR"] = temp;
                     environment["APPIMAGE_EXTRACT_AND_RUN"] = "1"; // appimagetool is an AppImage, and build machines often lack FUSE
                     if (!string.IsNullOrWhiteSpace(tools))
                         environment["PATH"] = tools + ":" + environment["PATH"];
@@ -70,13 +71,11 @@ namespace InstallKit.PupNet
                 var output = Path.Combine(context.OutputDirectory, file);
                 File.Delete(output);
                 File.Move(built, output);
-                Directory.Delete(temp, true); // a second copy of the app; the config stays for review
                 return output;
             }
             finally
             {
-                if (link != null)
-                    File.Delete(link);
+                Directory.Delete(temp, true);
             }
         }
 
