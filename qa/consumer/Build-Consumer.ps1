@@ -69,7 +69,11 @@ try {
     Run 'Install the template package' { dotnet new install $templatePackage.FullName }
     Run 'Generate the installer project' {
         dotnet new installkit -n Consumer.Installer --product 'Consumer Demo' --manufacturer Consumer `
-            --payload '..\Dummy\Dummy.csproj' --engine $Engine --sdkVersion $sdkVersion --bundle
+            --payload '..\Dummy\Dummy.csproj' --engine $Engine --bundle
+    }
+    # Without --sdkVersion the project must use the SDK packed together with the template.
+    if ((Get-Content 'Consumer.Installer\Consumer.Installer.csproj' -Raw) -notmatch [regex]::Escape("InstallKit.Sdk/$sdkVersion`"")) {
+        throw "The template does not use InstallKit.Sdk $sdkVersion by default."
     }
 
     # The template points at a payload project; a consumer with prebuilt files drops that line

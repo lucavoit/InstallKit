@@ -10,7 +10,7 @@ resources:
       type: github            # or 'git' for an Azure Repos repository
       name: lucavoit/InstallKit
       endpoint: github        # service connection name
-      ref: refs/heads/main    # pin to a tag in real use, e.g. refs/tags/installkit-v0.1.0
+      ref: refs/heads/main    # pin to a tag in real use, e.g. refs/tags/v1.0.0
 
 variables:
   version: 1.0.$(Build.BuildId)

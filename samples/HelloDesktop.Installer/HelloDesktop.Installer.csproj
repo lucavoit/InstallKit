@@ -1,7 +1,7 @@
 <Project>
   <!--
     Inside this repo the sample imports the SDK from source. In your own repo this whole header is just:
-      <Project Sdk="InstallKit.Sdk/0.1.0">
+      <Project Sdk="InstallKit.Sdk/1.0.0">
   -->
   <PropertyGroup>
     <InstallKitUseProjectReferences>true</InstallKitUseProjectReferences>

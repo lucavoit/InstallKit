@@ -52,7 +52,7 @@
     "sdkVersion": {
       "type": "parameter",
       "datatype": "string",
-      "defaultValue": "0.1.0",
+      "defaultValue": "1.0.0",
       "replaces": "INSTALLKIT_SDK_VERSION"
     },
     "msiUpgradeCode": {
