@@ -7,11 +7,12 @@
 | `src/InstallKit.Abstractions` | Engine-neutral model: `MsiDefinition`, `BundleDefinition`, validation, `InstallerHost`. No WixSharp types. |
 | `src/InstallKit.WixSharp` | The default engine: maps the model to WixSharp v2 on .NET Framework 4.8. |
 | `src/InstallKit.WixSharp.Core` | Preview engine on WixSharp.Core (.NET 10). It compiles the same engine source. |
+| `src/InstallKit.Nfpm` | Linux engine: writes an nFPM config and runs the bundled nFPM to build `.deb` and `.rpm`. |
 | `src/InstallKit.Sdk` | MSBuild SDK: publishes payloads, restores the pinned `wix` tool, runs the installer program. |
 | `assets/` | Logo, wordmark and README banner (SVG sources). `icon.png` is the NuGet package icon and `banner.png` heads the README; the README links it by full URL because nuget.org does not show relative images. |
 | `templates/` | `dotnet new installkit` project template (generates the upgrade codes for you). |
 | `pipelines/` | Azure DevOps step, job and stage templates. |
-| `samples/` | A Windows service with an MSI and a bundle, plus an example `azure-pipelines.yml`. |
+| `samples/` | A Windows service with an MSI and a bundle, plus an example `azure-pipelines.yml`, and an Avalonia app packaged for Windows and Linux. |
 | `tests/` | Unit tests for the model, version handling and validation. |
 | `qa/` | End-to-end QA: a demo installer that uses most features, plus Pester tests that install, upgrade, repair and uninstall it on a Windows agent. |
 

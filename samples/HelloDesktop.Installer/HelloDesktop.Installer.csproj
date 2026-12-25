@@ -1,0 +1,30 @@
+<Project>
+  <!--
+    Inside this repo the sample imports the SDK from source. In your own repo this whole header is just:
+      <Project Sdk="InstallKit.Sdk/0.1.0">
+  -->
+  <PropertyGroup>
+    <InstallKitUseProjectReferences>true</InstallKitUseProjectReferences>
+  </PropertyGroup>
+  <Import Project="..\..\src\InstallKit.Sdk\Sdk\Sdk.props" />
+
+  <PropertyGroup>
+    <!-- On Linux, build with -p:InstallKitEngine=Nfpm: MSIs need Windows. -->
+    <InstallKitEngine Condition="'$(InstallKitEngine)' == ''">WixSharp;Nfpm</InstallKitEngine>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- Listed once: published for win-x64, and again for linux-x64 because of the Nfpm engine. -->
+    <InstallerPayload Include="..\HelloDesktop\HelloDesktop.csproj"
+                      PublishProperties="RuntimeIdentifier=win-x64;SelfContained=true" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\InstallKit.WixSharp\InstallKit.WixSharp.csproj" Condition="$(InstallKitEngine.Contains('WixSharp'))" />
+    <ProjectReference Include="..\..\src\InstallKit.Nfpm\InstallKit.Nfpm.csproj" />
+    <!-- In this repo the generator comes from source; the InstallKit.Abstractions package ships it automatically. -->
+    <ProjectReference Include="..\..\src\InstallKit.Generators\InstallKit.Generators.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
+  </ItemGroup>
+
+  <Import Project="..\..\src\InstallKit.Sdk\Sdk\Sdk.targets" />
+</Project>

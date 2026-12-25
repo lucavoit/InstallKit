@@ -29,7 +29,7 @@ Validation errors use MSBuild's format (`error IK101: ...`), so they appear in V
 | `InstallKitEmitSource` | `true` | Keeps the generated `.wxs`. |
 | `InstallKitSignCommand` | empty | See [Signing](signing.md). |
 | `InstallKitAcceptWixEula` | empty | `wix7` accepts the WiX 7 EULA. See [WiX version and licence](wix-licence.md). |
-| `InstallKitEngine` | `WixSharp` | `WixSharp` or `WixSharpCore`. See [Engines](engines.md). |
+| `InstallKitEngine` | `WixSharp` | `WixSharp` or `WixSharpCore`, `Nfpm` for Linux packages, or a list such as `WixSharp;Nfpm`. See [Engines](engines.md). |
 
 To add your own steps, hook targets onto `InstallKitBuild`: `BeforeTargets="InstallKitBuild"` or `AfterTargets="InstallKitBuild"`. `@(InstallerOutput)` holds the built files.
 

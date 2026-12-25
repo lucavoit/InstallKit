@@ -1,6 +1,6 @@
 ---
 name: installkit
-description: Write, extend and debug Windows installers (MSI and setup.exe bundles) with InstallKit, a C# fluent API and MSBuild SDK on top of WixSharp and WiX. Use when a project has an InstallKit.Sdk installer project or `InstallerHost.Run`, or when someone wants an MSI, services, shortcuts, install-time C# handlers, prerequisites, signing or an Azure DevOps installer pipeline with C# and `dotnet build`. Also use to explain or fix IKxxx build messages.
+description: Write, extend and debug Windows installers (MSI and setup.exe bundles) with InstallKit, a C# fluent API and MSBuild SDK on top of WixSharp and WiX. Use when a project has an InstallKit.Sdk installer project or `InstallerHost.Run`, or when someone wants an MSI, services, shortcuts, install-time C# handlers, prerequisites, signing or an Azure DevOps installer pipeline with C# and `dotnet build`. Also use for .deb and .rpm packages from the same project, and to explain or fix IKxxx build messages.
 ---
 
 # InstallKit
@@ -13,7 +13,7 @@ Full documentation is in the repository's `docs/` folder (start at `docs/README.
 
 1. **Find the installer project:** a `.csproj` with `Sdk="InstallKit.Sdk/<version>"` and a `Program.cs` that calls `InstallerHost.Run(args, plan => ...)`. If there is none, create one: `dotnet new installkit -n MyApp.Installer --product "My App" --manufacturer Contoso --payload ../MyApp/MyApp.csproj`.
 2. **Change the plan in `Program.cs`** with the fluent builders (see the cheat sheet). Do not hand-write WiX XML.
-3. **Build:** `dotnet build <installer project> -p:Version=1.2.3 -p:InstallKitBuildOnBuild=true`. Building the MSI needs **Windows** and the pinned `wix` tool (`.config/dotnet-tools.json`, `dotnet tool restore`). On Linux or macOS the build only compiles the installer program; the MSI cannot be built, so say so instead of claiming it works.
+3. **Build:** `dotnet build <installer project> -p:Version=1.2.3 -p:InstallKitBuildOnBuild=true`. Building the MSI needs **Windows** and the pinned `wix` tool (`.config/dotnet-tools.json`, `dotnet tool restore`). On Linux or macOS the MSI cannot be built, so say so instead of claiming it works. Linux packages (`-p:InstallKitEngine=Nfpm`) build on Windows and Linux.
 4. **Read the messages:** each `IKxxx` code says what is wrong and how to fix it. `references/diagnostics.md` lists them all.
 5. **Check the result** when a Windows machine is available: `dotnet run --project src/InstallKit.Tool -- inspect MyApp.msi` shows what the MSI installs, and `diff old.msi new.msi` shows what a change did.
 
@@ -64,6 +64,8 @@ Scalar settings are generated `WithX(...)` methods (`WithManufacturer`, `WithUpg
 | `Settings(s => ...)` | `Property`, `Prompt` (values the dialogs ask for) | `docs/prompted-values.md` |
 
 Bundles: `Prerequisites(p => ...)` (`NetFramework`, `VcRedist`, `DotNetRuntime`, `WebView2`), `Packages(k => ...)` (`Msi`, `Exe`), `Appearance(...)` (`docs/bundles.md`, `docs/prerequisites.md`).
+
+Windows and Linux: `plan.App(AppBuilder.Create(...))` holds the shared settings once, `.Windows(w => ...)` and `.Linux(l => ...)` the rest, and `<InstallKitEngine>WixSharp;Nfpm</InstallKitEngine>` builds the MSI, `.deb` and `.rpm`. List each `<InstallerPayload>` once; the SDK publishes it for both. `.Feature(...)` on the `AppBuilder` is a checkbox in the MSI; on Linux, default features are in the main package and the others are packages of their own (`docs/linux.md`).
 
 ## Rules that prevent the usual mistakes
 

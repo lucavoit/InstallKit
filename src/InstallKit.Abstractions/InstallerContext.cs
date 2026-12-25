@@ -12,6 +12,8 @@ namespace InstallKit
     public sealed class InstallerContext
     {
         public const string VersionVariable = "INSTALLKIT_VERSION";
+        /// <summary><c>false</c> when the project has no Windows engine, so the version rules of MSI do not apply.</summary>
+        public const string BuildsMsiVariable = "INSTALLKIT_BUILDS_MSI";
         public const string OutputDirectoryVariable = "INSTALLKIT_OUTPUT_DIR";
         public const string IntermediateDirectoryVariable = "INSTALLKIT_INTERMEDIATE_DIR";
         public const string ConfigurationVariable = "INSTALLKIT_CONFIGURATION";
@@ -104,11 +106,12 @@ namespace InstallKit
                 options.TryGetValue(option, out var value) ? value : Environment.GetEnvironmentVariable(variable);
 
             var rawVersion = Get("version", VersionVariable) ?? "1.0.0";
-            if (!ProductVersion.TryParse(rawVersion, out var version, out var versionError))
+            var buildsMsi = !string.Equals(Get("builds-msi", BuildsMsiVariable), "false", StringComparison.OrdinalIgnoreCase);
+            if (!ProductVersion.TryParse(rawVersion, buildsMsi, out var version, out var versionError))
                 throw new InstallerValidationException(new[] { new ValidationError("IK001", versionError!) });
 
             var versionSuffix = ProductVersion.GetDroppedSuffix(rawVersion);
-            if (versionSuffix != null)
+            if (versionSuffix != null && buildsMsi)
                 Console.WriteLine($"InstallKit : warning IK310: the version '{rawVersion}' has the suffix '{versionSuffix}', which MSI cannot store. " +
                     $"The MSI gets version {version.ToString(3)}, so Windows sees it as the same version as the release and does not treat one as an upgrade of the other. " +
                     "Give every build its own major.minor.build number (for example 1.2.4 instead of 1.2.3-rc1).");

@@ -1,8 +1,8 @@
 # Engines
 
-← [What target machines need](target-machines.md) · [Docs index](README.md) · [WiX version and licence](wix-licence.md) →
+← [What target machines need](target-machines.md) · [Docs index](README.md) · [Windows and Linux from one project](linux.md) →
 
-An installer project uses **one** engine, chosen with a single property. Your installer code stays the same either way:
+MSIs and bundles are built by **one** of two WixSharp engines, chosen with a single property. Your installer code stays the same either way. A third engine, `Nfpm`, builds Linux packages and can be listed next to either: `WixSharp;Nfpm`. See [Windows and Linux from one project](linux.md).
 
 ```xml
 <PropertyGroup>
@@ -20,12 +20,14 @@ An installer project uses **one** engine, chosen with a single property. Your in
 | Default UI | flat WPF dialogs | native modern dialogs |
 | `ModernFlat`, `ModernWpf`, custom WPF dialogs | ✓ | not yet: fall back to the native modern dialogs (`IK200`) |
 
-**Build agent requirements:** either engine needs only Windows and the .NET SDK. The SDK pulls in just the engine package you chose, so the other engine is never restored or built. The .NET Framework 4.8 reference assemblies come from NuGet, so the `WixSharp` engine needs no targeting pack. The pipeline templates are the same for both.
+**Build agent requirements:** either WixSharp engine needs only Windows and the .NET SDK. The SDK pulls in just the engine package you chose, so the other engine is never restored or built. The .NET Framework 4.8 reference assemblies come from NuGet, so the `WixSharp` engine needs no targeting pack. The pipeline templates are the same for both.
 
 **Code shared by both:**
 - **One engine source:** `InstallKit.WixSharp.Core` compiles the same engine source as `InstallKit.WixSharp`, with `INSTALLKIT_CORE` defined, so the two engines can't drift apart.
 - **Same names:** both use the same namespace and type names, so `using InstallKit.WixSharp;` and `ConfigureWixSharp` work with either. WixSharp.Core mirrors WixSharp's API, so most raw WixSharp code carries over too.
 - **Adapting your installer code:** the SDK defines `INSTALLKIT_ENGINE_WIXSHARP` or `INSTALLKIT_ENGINE_WIXSHARPCORE`. The sample uses this to register its install event only on the .NET Framework engine.
+
+**Writing an engine:** implement `IWindowsEngine` for MSIs and bundles, `ILinuxEngine` for Linux packages, or both, and pass it to `InstallerHost.Run(args, plan => ..., new MyEngine())`. Each Linux format goes to the first engine that lists it in `Formats`.
 
 **Core engine notes:**
 - **Native compilation:** WixSharp.Core compiles the installer assembly's custom actions to a native DLL with NativeAOT. That needs the C++ build tools ("Desktop development with C++") on the build machine, which Microsoft-hosted Windows agents have. It also adds roughly 10–60 seconds per build.
@@ -34,4 +36,4 @@ An installer project uses **one** engine, chosen with a single property. Your in
 `samples/HelloService.Installer.Core` builds the same sample with the Core engine. CI builds both.
 
 ---
-← [What target machines need](target-machines.md) · [Docs index](README.md) · [WiX version and licence](wix-licence.md) →
+← [What target machines need](target-machines.md) · [Docs index](README.md) · [Windows and Linux from one project](linux.md) →

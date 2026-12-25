@@ -17,8 +17,8 @@ namespace InstallKit
         /// <summary>Validates and builds the plan. Returns a process exit code.</summary>
         /// <param name="args">Command-line arguments (see <see cref="InstallerContext.FromEnvironment"/>).</param>
         /// <param name="configure">Defines the MSIs and bundles.</param>
-        /// <param name="engine">Optional engine. Defaults to the one named by <see cref="InstallerEngineAttribute"/>.</param>
-        public static int Run(string[] args, Action<InstallerPlan> configure, IInstallerEngine? engine = null)
+        /// <param name="engines">Optional engines. Defaults to those named by <see cref="InstallerEngineAttribute"/>.</param>
+        public static int Run(string[] args, Action<InstallerPlan> configure, params IInstallerEngine[] engines)
         {
             try
             {
@@ -26,7 +26,7 @@ namespace InstallKit
                 var plan = new InstallerPlan(context);
                 configure(plan);
 
-                var outputs = Build(plan, engine ?? ResolveEngine(Assembly.GetEntryAssembly()));
+                var outputs = Build(plan, engines.Length > 0 ? engines : ResolveEngines(Assembly.GetEntryAssembly()));
 
                 if (context.OutputsFile != null)
                 {
@@ -53,10 +53,17 @@ namespace InstallKit
             }
         }
 
-        /// <summary>Validates the plan, builds every MSI and then every bundle, and returns the output paths.</summary>
-        public static IReadOnlyList<string> Build(InstallerPlan plan, IInstallerEngine engine)
+        /// <summary>Validates the plan, builds every MSI, bundle and Linux package, and returns the output paths.</summary>
+        public static IReadOnlyList<string> Build(InstallerPlan plan, params IInstallerEngine[] engines)
         {
-            ApplyCapabilities(plan, engine);
+            var windows = engines.OfType<IWindowsEngine>().FirstOrDefault();
+            var linux = engines.OfType<ILinuxEngine>().ToList();
+            plan.ExpandApps(windows != null, linux.Count > 0);
+            foreach (var package in plan.LinuxPackages.Where(p => p.Formats.Count == 0))
+                package.Formats = linux.SelectMany(e => e.Formats).Distinct().ToList();
+            CheckEngines(plan, engines, windows);
+            if (windows != null)
+                ApplyCapabilities(plan, windows);
             SideBySide.Apply(plan);
 
             var errors = InstallerValidator.Validate(plan);
@@ -74,8 +81,8 @@ namespace InstallKit
 
             foreach (var msi in plan.Msis)
             {
-                var path = engine.BuildMsi(msi, plan.Context);
-                EnsureBuilt(path, $"MSI '{msi.Name}'", engine);
+                var path = windows!.BuildMsi(msi, plan.Context);
+                EnsureBuilt(path, $"MSI '{msi.Name}'", windows);
                 plan.Context.Signer?.Sign(path); // before any bundle embeds it
                 builtMsis[msi] = path;
                 outputs.Add(path);
@@ -85,19 +92,48 @@ namespace InstallKit
             // before the bundle itself, which only the engine knows how to do.
             foreach (var bundle in plan.Bundles)
             {
-                var path = engine.BuildBundle(bundle, builtMsis, plan.Context);
-                EnsureBuilt(path, $"bundle '{bundle.Name}'", engine);
+                var path = windows!.BuildBundle(bundle, builtMsis, plan.Context);
+                EnsureBuilt(path, $"bundle '{bundle.Name}'", windows);
                 outputs.Add(path);
             }
 
+            foreach (var package in plan.LinuxPackages.SelectMany(p => p.Split(plan.Context)))
+            {
+                foreach (var format in package.Formats)
+                {
+                    var engine = LinuxEngineFor(engines, format)!;
+                    var path = engine.BuildPackage(package, format, plan.Context);
+                    EnsureBuilt(path, $"{format} package '{package.Name}'", engine);
+                    outputs.Add(path);
+                }
+            }
+
             return outputs;
+        }
+
+        static ILinuxEngine? LinuxEngineFor(IInstallerEngine[] engines, LinuxFormat format) =>
+            engines.OfType<ILinuxEngine>().FirstOrDefault(e => e.Formats.Contains(format));
+
+        /// <summary>Every output needs an engine that can build it.</summary>
+        static void CheckEngines(InstallerPlan plan, IInstallerEngine[] engines, IWindowsEngine? windows)
+        {
+            var errors = new List<ValidationError>();
+            if (windows == null && plan.Msis.Count + plan.Bundles.Count > 0)
+                errors.Add(new ValidationError("IK400", "The plan has an MSI or bundle, but no Windows engine is configured. Add WixSharp to InstallKitEngine."));
+
+            foreach (var package in plan.LinuxPackages)
+                foreach (var format in package.Formats.Where(f => LinuxEngineFor(engines, f) == null))
+                    errors.Add(new ValidationError("IK401", $"No configured engine builds {format} packages, which '{package.Name}' asks for. Add one that does to InstallKitEngine, for example WixSharp;Nfpm."));
+
+            if (errors.Count > 0)
+                throw new InstallerValidationException(errors);
         }
 
         /// <summary>
         /// Adapts the plan to what the engine supports: a default UI becomes the best one the engine has, a chosen modern UI
         /// the engine lacks falls back with a warning; install event handlers without engine support are an error.
         /// </summary>
-        static void ApplyCapabilities(InstallerPlan plan, IInstallerEngine engine)
+        static void ApplyCapabilities(InstallerPlan plan, IWindowsEngine engine)
         {
             var errors = new List<ValidationError>();
 
@@ -137,28 +173,26 @@ namespace InstallKit
                 throw new InstallerValidationException(errors);
         }
 
-        /// <summary>Creates the engine named by the assembly's <see cref="InstallerEngineAttribute"/>.</summary>
-        public static IInstallerEngine ResolveEngine(Assembly? assembly)
+        /// <summary>Creates the engines named by the assembly's <see cref="InstallerEngineAttribute"/>s.</summary>
+        public static IInstallerEngine[] ResolveEngines(Assembly? assembly)
         {
-            var attribute = assembly?.GetCustomAttributes(typeof(InstallerEngineAttribute), false)
-                                     .OfType<InstallerEngineAttribute>()
-                                     .FirstOrDefault();
+            var names = assembly?.GetCustomAttributes(typeof(InstallerEngineAttribute), false)
+                                 .OfType<InstallerEngineAttribute>().Select(a => a.EngineTypeName).ToList();
 
-            if (attribute == null)
+            if (names == null || names.Count == 0)
                 throw new InvalidOperationException(
-                    "No installer engine is configured. Use the InstallKit SDK (it sets one from the InstallKitEngine property) " +
-                    "or pass an engine to InstallerHost.Run.");
+                    "No installer engine is configured. Use the InstallKit SDK (it sets them from the InstallKitEngine property) " +
+                    "or pass engines to InstallerHost.Run.");
 
-            var type = Type.GetType(attribute.EngineTypeName, throwOnError: false)
-                       ?? throw new InvalidOperationException($"Installer engine type '{attribute.EngineTypeName}' could not be loaded. Is its package referenced?");
-
-            return (IInstallerEngine)Activator.CreateInstance(type)!;
+            return names.Select(name => (IInstallerEngine)Activator.CreateInstance(
+                Type.GetType(name, throwOnError: false)
+                ?? throw new InvalidOperationException($"Installer engine type '{name}' could not be loaded. Is its package referenced?"))!).ToArray();
         }
 
         static void EnsureBuilt(string? path, string what, IInstallerEngine engine)
         {
             if (string.IsNullOrEmpty(path) || !File.Exists(path))
-                throw new InvalidOperationException($"The {engine.Name} engine did not produce {what}. See the WiX output above.");
+                throw new InvalidOperationException($"The {engine.Name} engine did not produce {what}. See the output above.");
         }
     }
 }

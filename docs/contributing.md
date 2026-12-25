@@ -8,6 +8,7 @@ Issues and pull requests are welcome. Please open an issue first for larger chan
 dotnet test tests/InstallKit.Abstractions.Tests -c Release    # model, builders, validation, analyzers
 dotnet test tests/InstallKit.WixSharp.Tests -c Release        # the native dialogs' XML, the bundle theme, the palette
 dotnet test tests/InstallKit.WixSharp.Engine.Tests -c Release # the engine: the WiX source it writes for a model
+dotnet test tests/InstallKit.Nfpm.Tests -c Release            # the Linux engine: reads the .deb files it builds
 dotnet test tests/InstallKit.Tool.Tests -c Release            # the installkit tool
 ```
 

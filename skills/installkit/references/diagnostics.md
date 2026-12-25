@@ -11,6 +11,7 @@ Every message has the form `InstallKit : error IKxxx: ...` (or `warning`), so it
 | `IK003` | error | Building MSIs needs Windows (WiX and the WixSharp engine run on .NET Framework) |
 | `IK004` | error | WiX $(InstallKitWixVersion) requires accepting its Open Source Maintenance Fee EULA (https://wixtoolset.org/osmf/) |
 | `IK005` | error | Unknown InstallKitEngine '$(InstallKitEngine)' |
+| `IK006` | error | InstallKitEngine '$(InstallKitEngine)' lists both WixSharp engines |
 
 ## Model, files and install events
 
@@ -120,6 +121,21 @@ Every message has the form `InstallKit : error IKxxx: ...` (or `warning`), so it
 | `IK333` | error | …: an entry of the data folder '…' has no account |
 | `IK334` | error | … gives '…' rights on the data folder '…' more than once |
 | `IK335` | error | … declares the data folder '…' more than once |
+
+## Engines and Linux packages
+
+| Code | Kind | What it says |
+|---|---|---|
+| `IK400` | error | The plan has an MSI or bundle, but no Windows engine is configured |
+| `IK401` | error | No configured engine builds … packages, which '…' asks for |
+| `IK402` | error | … has no contact, which Linux packages require |
+| `IK403` | error | The icon '…' is missing, not a .png or .svg, or a .png larger than 256x256 |
+| `IK404` | error | …: the main executable '…' is not in any payload |
+| `IK405` | error | …: '…' is not a usable package name |
+| `IK406` | error | … has file associations or URL protocols but no main executable to open them |
+| `IK407` | error | …: '…' is in both '…' and '…' (a Linux feature package has a file of another one; give the feature its own folder) |
+| `IK408` | error | …: '…' is not a usable command name, or the command is defined more than once |
+| `IK409` | error | …: the program '…' of the command '…' is not in any payload |
 
 ## Internal
 
