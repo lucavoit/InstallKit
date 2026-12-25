@@ -164,6 +164,7 @@ public class SdkTargetsTests : IDisposable
     [InlineData("WixSharp%3BNfpm", true)]
     [InlineData("WixSharpCore%3B Nfpm", true)]
     [InlineData("Nfpm", true)]
+    [InlineData("Nfpm%3BPupNet", true)]
     [InlineData("WixSharp%3BWixSharpCore", false)]
     [InlineData("WixSharp%3BNfmp", false)]
     public void Engines_can_be_listed(string engines, bool valid)
@@ -171,6 +172,15 @@ public class SdkTargetsTests : IDisposable
         var (exit, output) = Msbuild(Project("engines"), "-t:_InstallKitCheckEngine", $"-p:InstallKitEngine={engines}");
 
         Assert.True((exit == 0) == valid, output);
+    }
+
+    [Fact]
+    public void PupNet_is_an_error_on_other_systems_than_linux()
+    {
+        var (exit, output) = Msbuild(Project("pupnet"), "-t:_InstallKitCheckPupNet", "-p:InstallKitEngine=PupNet");
+
+        Assert.True((exit == 0) == OperatingSystem.IsLinux(), output);
+        Assert.Equal(!OperatingSystem.IsLinux(), output.Contains("IK007"));
     }
 
     [Fact]

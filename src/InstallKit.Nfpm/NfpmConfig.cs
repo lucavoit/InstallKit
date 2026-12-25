@@ -2,9 +2,9 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
-using System.Security;
 using System.Text;
 using System.Text.RegularExpressions;
+using static InstallKit.LinuxPackageFiles;
 
 namespace InstallKit.Nfpm
 {
@@ -24,7 +24,7 @@ namespace InstallKit.Nfpm
         {
             var name = package.ResolvedPackageName;
             var root = "/usr/lib/" + (package.MainPackage ?? package).ResolvedPackageName;
-            var files = PayloadFiles(package, context);
+            var files = Payload(package, context);
 
             var contents = new List<string>();
             foreach (var directory in files.SelectMany(f => Parents(root + "/" + f.Key)).Where(d => d.StartsWith(root, StringComparison.Ordinal)).Distinct().OrderBy(d => d, StringComparer.Ordinal))
@@ -38,7 +38,7 @@ namespace InstallKit.Nfpm
             {
                 contents.Add(CommandEntry(name, root, package.InstalledMainExecutable));
                 if (package.MenuShortcut || package.FileAssociations.Count > 0 || package.UrlProtocols.Count > 0)
-                    contents.Add(FileEntry(Write(workDirectory, name + ".desktop", DesktopEntry(package)), $"/usr/share/applications/{name}.desktop", Regular));
+                    contents.Add(FileEntry(Write(workDirectory, name + ".desktop", DesktopEntry(package, name, string.IsNullOrWhiteSpace(package.IconFile) ? null : name)), $"/usr/share/applications/{name}.desktop", Regular));
                 if (package.FileAssociations.Count > 0)
                     contents.Add(FileEntry(Write(workDirectory, name + ".xml", MimeTypes(package)), $"/usr/share/mime/packages/{name}.xml", Regular));
             }
@@ -52,7 +52,7 @@ namespace InstallKit.Nfpm
             var config = new StringBuilder("{\n");
             config.Append($"  \"name\": {Text(name)},\n");
             config.Append("  \"arch\": \"amd64\",\n  \"platform\": \"linux\",\n");
-            config.Append($"  \"version\": {Text(PackageVersion(context, '~'))},\n  \"version_schema\": \"none\",\n  \"release\": \"1\",\n");
+            config.Append($"  \"version\": {Text(Version(context, '~'))},\n  \"version_schema\": \"none\",\n  \"release\": \"1\",\n");
             config.Append($"  \"maintainer\": {ExpandedText(package.Maintainer!)},\n");
             config.Append($"  \"description\": {ExpandedText(string.IsNullOrWhiteSpace(package.Description) ? package.Name : package.Description!)},\n");
             config.Append("  \"disable_globbing\": true,\n");
@@ -63,49 +63,13 @@ namespace InstallKit.Nfpm
         }
 
         internal static string FileName(LinuxPackageDefinition package, LinuxFormat format, InstallerContext context) => format == LinuxFormat.Deb
-            ? $"{package.ResolvedPackageName}_{PackageVersion(context, '-')}_amd64.deb"
-            : $"{package.ResolvedPackageName}-{PackageVersion(context, '-')}-1.x86_64.rpm";
-
-        /// <summary><c>1.2.3-rc.1+sha</c> becomes <c>1.2.3~rc.1</c>, which both formats sort before <c>1.2.3</c>.</summary>
-        static string PackageVersion(InstallerContext context, char separator)
-        {
-            var version = context.Version;
-            var text = version.Revision > 0 ? version.ToString(4) : version.ToString(3);
-            var suffix = Regex.Replace((context.VersionSuffix ?? string.Empty).Split('+')[0].TrimStart('-'), "[^A-Za-z0-9.]", ".");
-            return suffix.Length == 0 ? text : text + separator + suffix;
-        }
-
-        /// <summary>Source paths by path below the install folder. A later payload replaces files of an earlier one.</summary>
-        static SortedDictionary<string, string> PayloadFiles(LinuxPackageDefinition package, InstallerContext context)
-        {
-            var files = new SortedDictionary<string, string>(StringComparer.Ordinal);
-            foreach (var file in package.Payloads.SelectMany(p => InstallerValidator.LinuxFiles(p, context)))
-                files[file.Key] = file.Value;
-            return files;
-        }
+            ? $"{package.ResolvedPackageName}_{Version(context, '-')}_amd64.deb"
+            : $"{package.ResolvedPackageName}-{Version(context, '-')}-1.x86_64.rpm";
 
         static IEnumerable<string> Parents(string path)
         {
             for (var cut = path.LastIndexOf('/'); cut > 0; cut = path.LastIndexOf('/', cut - 1))
                 yield return path.Substring(0, cut);
-        }
-
-        /// <summary>A Linux program or a script with a #! line. Shared libraries (.so) need no execute permission.</summary>
-        static bool IsProgram(string file)
-        {
-            if (Regex.IsMatch(Path.GetFileName(file), @"\.so(\.[0-9.]+)?$"))
-                return false;
-            return IsElf(file) || (Head(file) is var head && head[0] == '#' && head[1] == '!');
-        }
-
-        static bool IsElf(string file) => Head(file) is var head && head[0] == 0x7F && head[1] == 'E' && head[2] == 'L' && head[3] == 'F';
-
-        static byte[] Head(string file)
-        {
-            var head = new byte[4];
-            using (var stream = File.OpenRead(file))
-                stream.Read(head, 0, 4);
-            return head;
         }
 
         /// <summary>What a .NET app needs from the system: the libraries of the runtime, those of Avalonia when it is used, and your own.</summary>
@@ -117,7 +81,7 @@ namespace InstallKit.Nfpm
             // A feature only works with the app version it was built with. nFPM adds the release number to the version.
             if (package.MainPackage != null)
             {
-                var version = PackageVersion(context, '~') + "-1";
+                var version = Version(context, '~') + "-1";
                 needed.Add(package.MainPackage.ResolvedPackageName + (deb ? $" (= {version})" : $" = {version}"));
                 if (!files.Values.Any(IsElf))
                     return needed; // documents, samples: nothing that runs
@@ -145,44 +109,6 @@ namespace InstallKit.Nfpm
             needed.AddRange(package.Dependencies.Where(d => d.Format == format).Select(d => d.Name));
             return needed.Distinct().ToList();
         }
-
-        internal static string DesktopEntry(LinuxPackageDefinition package)
-        {
-            var name = package.ResolvedPackageName;
-            var argument = package.UrlProtocols.Count > 0 ? " %u" : package.FileAssociations.Count > 0 ? " %f" : string.Empty;
-            var types = package.FileAssociations.Select(a => MimeType(package, a)).Concat(package.UrlProtocols.Select(p => "x-scheme-handler/" + p.Scheme.ToLowerInvariant())).ToList();
-
-            var entry = new StringBuilder("[Desktop Entry]\nType=Application\n");
-            entry.Append($"Name={DesktopText(package.Name)}\n");
-            if (!string.IsNullOrWhiteSpace(package.Description))
-                entry.Append($"Comment={DesktopText(package.Description!)}\n");
-            entry.Append($"Exec={name}{argument}\n");
-            if (!string.IsNullOrWhiteSpace(package.IconFile))
-                entry.Append($"Icon={name}\n");
-            entry.Append("Terminal=false\n");
-            // The window class an Avalonia app has by default, so the taskbar shows the icon of this entry.
-            entry.Append($"StartupWMClass={DesktopText(package.InstalledMainExecutable!.Split('/').Last())}\n");
-            if (!string.IsNullOrWhiteSpace(package.Category))
-                entry.Append($"Categories={package.Category!.Trim().TrimEnd(';')};\n");
-            if (types.Count > 0)
-                entry.Append($"MimeType={string.Join(";", types)};\n");
-            if (!package.MenuShortcut)
-                entry.Append("NoDisplay=true\n");
-            return entry.ToString();
-        }
-
-        static string MimeTypes(LinuxPackageDefinition package)
-        {
-            var xml = new StringBuilder("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<mime-info xmlns=\"http://www.freedesktop.org/standards/shared-mime-info\">\n");
-            foreach (var association in package.FileAssociations)
-                xml.Append($"  <mime-type type=\"{MimeType(package, association)}\">\n    <comment>{SecurityElement.Escape(association.Description)}</comment>\n    <glob pattern=\"*{association.Extension}\"/>\n  </mime-type>\n");
-            return xml.Append("</mime-info>\n").ToString();
-        }
-
-        static string MimeType(LinuxPackageDefinition package, FileAssociation association) =>
-            $"application/x-{package.ResolvedPackageName}-{association.Extension.TrimStart('.').ToLowerInvariant()}";
-
-        static string DesktopText(string value) => value.Replace("\\", "\\\\").Replace("\r", string.Empty).Replace("\n", " ");
 
         static string Write(string directory, string name, string text)
         {

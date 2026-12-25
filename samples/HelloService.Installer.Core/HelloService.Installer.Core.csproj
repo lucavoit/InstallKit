@@ -2,7 +2,7 @@
   <!--
     The same installer as ../HelloService.Installer, built with the WixSharp.Core (.NET 10) preview engine.
     Its install event is compiled to native code, so it needs the C++ build tools on the build machine.
-    In your own repo: <Project Sdk="InstallKit.Sdk/0.1.0"> plus <InstallKitEngine>WixSharpCore</InstallKitEngine>.
+    In your own repo: <Project Sdk="InstallKit.Sdk/1.0.0"> plus <InstallKitEngine>WixSharpCore</InstallKitEngine>.
   -->
   <PropertyGroup>
     <InstallKitUseProjectReferences>true</InstallKitUseProjectReferences>

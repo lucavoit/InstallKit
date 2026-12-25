@@ -160,16 +160,22 @@ namespace InstallKit
     /// <summary>Wraps a .png in an .ico, which can hold one unchanged since Windows Vista.</summary>
     static class PngIcon
     {
+        public static (int Width, int Height) Size(string pngFile)
+        {
+            var png = File.ReadAllBytes(pngFile);
+            if (png.Length < 24 || png[0] != 0x89 || png[1] != 'P')
+                throw new InstallerValidationException(new[] { new ValidationError("IK403", $"The icon '{pngFile}' is not a PNG file.") });
+            int Number(int offset) => (png[offset] << 24) | (png[offset + 1] << 16) | (png[offset + 2] << 8) | png[offset + 3];
+            return (Number(16), Number(20));
+        }
+
         public static string ToIco(string pngFile, string directory)
         {
             if (!File.Exists(pngFile) || !string.Equals(Path.GetExtension(pngFile), ".png", StringComparison.OrdinalIgnoreCase))
                 return pngFile; // validation reports it
 
             var png = File.ReadAllBytes(pngFile);
-            if (png.Length < 24 || png[0] != 0x89 || png[1] != 'P')
-                throw new InstallerValidationException(new[] { new ValidationError("IK403", $"The icon '{pngFile}' is not a PNG file.") });
-            int Size(int offset) => (png[offset] << 24) | (png[offset + 1] << 16) | (png[offset + 2] << 8) | png[offset + 3];
-            int width = Size(16), height = Size(20);
+            var (width, height) = Size(pngFile);
             if (width > 256 || height > 256)
                 throw new InstallerValidationException(new[] { new ValidationError("IK403", $"The icon '{pngFile}' is {width}x{height}. Use a .png of at most 256x256.") });
 

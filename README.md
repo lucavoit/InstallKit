@@ -16,7 +16,7 @@ Build Windows installers (MSI and setup `.exe` bundles) with plain C# and `dotne
 - **Modern look by default:** a flat, dark installer UI in your colours (light, dark or following the Windows setting), with native dialogs that need nothing on the target machine as the alternative.
 - **Install-time code in C#:** run static methods during install or uninstall, with no WixSharp types in your code.
 - **CI included:** Azure DevOps templates that build, sign, smoke-test (install and uninstall) and publish.
-- **Linux too:** list the nFPM engine next to WixSharp and the same app definition also builds a `.deb` and an `.rpm`. See [Windows and Linux from one project](docs/linux.md).
+- **Linux too:** list the nFPM engine next to WixSharp and the same app definition also builds a `.deb` and an `.rpm`. On a Linux machine, the PupNet engine adds an AppImage and a Flatpak. See [Windows and Linux from one project](docs/linux.md).
 - **Two Windows engines:** WixSharp on .NET Framework 4.8, or a WixSharp.Core preview on .NET 10, with the same installer code.
 
 

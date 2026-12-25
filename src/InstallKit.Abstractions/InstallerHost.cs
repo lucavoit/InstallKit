@@ -60,7 +60,7 @@ namespace InstallKit
             var linux = engines.OfType<ILinuxEngine>().ToList();
             plan.ExpandApps(windows != null, linux.Count > 0);
             foreach (var package in plan.LinuxPackages.Where(p => p.Formats.Count == 0))
-                package.Formats = linux.SelectMany(e => e.Formats).Distinct().ToList();
+                package.Formats = DefaultFormats(package, linux.SelectMany(e => e.Formats).Distinct().ToList());
             CheckEngines(plan, engines, windows);
             if (windows != null)
                 ApplyCapabilities(plan, windows);
@@ -101,6 +101,12 @@ namespace InstallKit
             {
                 foreach (var format in package.Formats)
                 {
+                    if (format == LinuxFormat.AppImage && package.MainPackage != null)
+                    {
+                        Console.WriteLine($"InstallKit: '{package.Name}' is not in the AppImage, because the feature is not installed by default and an AppImage has no add-ons.");
+                        continue;
+                    }
+
                     var engine = LinuxEngineFor(engines, format)!;
                     var path = engine.BuildPackage(package, format, plan.Context);
                     EnsureBuilt(path, $"{format} package '{package.Name}'", engine);
@@ -109,6 +115,15 @@ namespace InstallKit
             }
 
             return outputs;
+        }
+
+        /// <summary>Everything the engines build, but a Flatpak only once the app has the ID it needs.</summary>
+        static IList<LinuxFormat> DefaultFormats(LinuxPackageDefinition package, IList<LinuxFormat> formats)
+        {
+            if (!string.IsNullOrWhiteSpace(package.AppId) || formats.Count < 2 || !formats.Remove(LinuxFormat.Flatpak))
+                return formats;
+            Console.WriteLine($"InstallKit: no Flatpak of '{package.Name}', because it has no app ID. To build one, add .Linux(l => l.WithAppId(\"com.contoso.MyApp\")).");
+            return formats;
         }
 
         static ILinuxEngine? LinuxEngineFor(IInstallerEngine[] engines, LinuxFormat format) =>
@@ -123,7 +138,7 @@ namespace InstallKit
 
             foreach (var package in plan.LinuxPackages)
                 foreach (var format in package.Formats.Where(f => LinuxEngineFor(engines, f) == null))
-                    errors.Add(new ValidationError("IK401", $"No configured engine builds {format} packages, which '{package.Name}' asks for. Add one that does to InstallKitEngine, for example WixSharp;Nfpm."));
+                    errors.Add(new ValidationError("IK401", $"No configured engine builds {format} packages, which '{package.Name}' asks for. Add one that does to InstallKitEngine, for example WixSharp;Nfpm, or PupNet for AppImage and Flatpak."));
 
             if (errors.Count > 0)
                 throw new InstallerValidationException(errors);

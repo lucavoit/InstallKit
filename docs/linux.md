@@ -35,7 +35,9 @@ return InstallerHost.Run(args, plan =>
 |---|---|---|
 | `WixSharp` or `WixSharpCore` | MSI | Windows |
 | `Nfpm` | `.deb` and `.rpm` | Windows or Linux |
+| `PupNet` | AppImage, and Flatpak once the app has an ID | Linux |
 | `WixSharp;Nfpm` | MSI, `.deb` and `.rpm` | Windows |
+| `Nfpm;PupNet` | `.deb`, `.rpm`, AppImage and Flatpak | Linux |
 
 On the command line a list needs `%3B` instead of `;`: `-p:InstallKitEngine=WixSharp%3BNfpm`.
 
@@ -46,7 +48,7 @@ On the command line a list needs `%3B` instead of `;`: `-p:InstallKitEngine=WixS
 
 `samples/HelloDesktop.Installer` is a complete Avalonia example.
 
-## What the Linux package contains
+## What the `.deb` and `.rpm` contain
 
 | | |
 |---|---|
@@ -82,13 +84,56 @@ Linux packages have no setup pages, so the default decides where the files go. A
 - **Own folder:** two packages can't install the same file, so give a feature with a payload a folder, such as `.Payload("Worker", "worker")` (`IK407`).
 - **Changing the default later** moves the files to another package. People who had the feature may have to install it again.
 
+## AppImage and Flatpak
+
+Both are one file with the whole app in it. An AppImage runs without installing it. A Flatpak is installed, runs in a sandbox, and works the same on every distribution.
+
+The `PupNet` engine builds them with [PupNet Deploy](https://github.com/kuiperzone/PupNet-Deploy), which only makes them on Linux. The app definition stays the same. To get every format, build the project once on each system:
+
+```xml
+<InstallKitEngine Condition="'$(OS)' == 'Windows_NT'">WixSharp;Nfpm</InstallKitEngine>
+<InstallKitEngine Condition="'$(OS)' != 'Windows_NT'">PupNet</InstallKitEngine>
+```
+
+**For the AppImage**, add PupNet to the repository's tool manifest, next to `wix`. The build restores it and downloads `appimagetool` once per user:
+
+```bash
+dotnet tool install KuiperZone.PupNet
+```
+
+**For the Flatpak**, also install its tools on the build machine (`dnf` on Fedora) and give the app an ID:
+
+```bash
+sudo apt install flatpak flatpak-builder
+flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
+flatpak install --user flathub org.freedesktop.Platform//26.08 org.freedesktop.Sdk//26.08
+```
+
+```csharp
+.Linux(l => l
+    .WithAppId("com.contoso.MyApp")              // never change it: Flatpak would see another app
+    .WithFlatpakPermission("--share=network"))   // one call per permission
+```
+
+- **Flatpak permissions:** the app can show windows and use the graphics card. Everything else needs a [permission](https://docs.flatpak.org/en/latest/sandbox-permissions.html), **including internet access**. File dialogs work without one if the app uses those of the desktop, as Avalonia does.
+- **Flatpak runtime:** a new version comes out every August and is supported for about two years. Change it with `.WithFlatpakRuntimeVersion("26.08")`.
+- **Optional features:** those installed by default are included. For each other feature you get a second `.flatpak`, `my-app-samples-1.2.3-x86_64.flatpak`, which works only with the app version it was built with. Install it with `flatpak install --user ./my-app-samples-1.2.3-x86_64.flatpak`, and remove it with `flatpak uninstall com.contoso.MyApp.Samples`. The feature needs a folder of its own (`IK414`), which stays there empty without the feature. An AppImage has no add-ons, so there the feature is left out.
+- **More commands:** `flatpak run --command=my-tool com.contoso.MyApp`. An AppImage only starts the main executable.
+- **Dependencies:** `.WithDependency(...)` has no effect. An AppImage uses the system's `libicu` and `fontconfig`, which desktop systems normally have. `SelfContained=false` is an error (`IK412`).
+- **Menu entry and file types:** a Flatpak adds them when it is installed. An AppImage carries them, but only adds them with a tool such as AppImageLauncher.
+- **Icon:** a square `.png` of 16, 24, 32, 48, 64, 96, 128, 256 or 512 pixels, or an `.svg` for a package that is only for Linux.
+
 ## Not supported yet
 
-Systemd services, install and uninstall scripts, Arm64, package signing (`InstallKitSignCommand` signs MSIs and bundles only), AppImage, Flatpak and package repositories for updates.
+Systemd services, install and uninstall scripts, Arm64, package signing (`InstallKitSignCommand` signs MSIs and bundles only), AppStream metadata, which Flathub requires, and package repositories for updates.
 
 ## nFPM
 
 The engine runs [nFPM](https://nfpm.goreleaser.com/) (MIT licence). The `InstallKit.Nfpm` package brings a pinned copy, with the licences of everything in it under `tools/`, so there is nothing to install. Set the environment variable `INSTALLKIT_NFPM_PATH` to use your own. The generated config stays in `obj/.../installkit/nfpm/` for review.
+
+## PupNet
+
+PupNet Deploy is under the AGPL-3.0. InstallKit doesn't contain it: you install it, and the engine runs it as a separate program. Without a tool manifest, the engine uses a global installation (`dotnet tool install -g KuiperZone.PupNet`) or the program in the environment variable `INSTALLKIT_PUPNET_PATH`. The generated config stays in `obj/.../installkit/pupnet/`.
 
 ---
 ← [Engines](engines.md) · [Docs index](README.md) · [WiX version and licence](wix-licence.md) →
