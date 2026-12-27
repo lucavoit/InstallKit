@@ -13,6 +13,8 @@ Every message has the form `InstallKit : error IKxxx: ...` (or `warning`), so it
 | `IK005` | error | Unknown InstallKitEngine '$(InstallKitEngine)' |
 | `IK006` | error | InstallKitEngine '$(InstallKitEngine)' lists both WixSharp engines |
 | `IK007` | error | PupNet builds AppImages and Flatpaks on Linux only |
+| `IK008` | error | macOS installers can only be built on macOS |
+| `IK009` | error | Unknown InstallKitMacRuntimes |
 
 ## Model, files and install events
 
@@ -123,14 +125,14 @@ Every message has the form `InstallKit : error IKxxx: ...` (or `warning`), so it
 | `IK334` | error | … gives '…' rights on the data folder '…' more than once |
 | `IK335` | error | … declares the data folder '…' more than once |
 
-## Engines and Linux packages
+## Engines, Linux packages and macOS installers
 
 | Code | Kind | What it says |
 |---|---|---|
 | `IK400` | error | The plan has an MSI or bundle, but no Windows engine is configured |
 | `IK401` | error | No configured engine builds … packages, which '…' asks for |
 | `IK402` | error | … has no contact, which Linux packages require |
-| `IK403` | error | The icon '…' is missing, not a .png or .svg, a .png larger than 256x256, or for an AppImage or Flatpak not a square standard size |
+| `IK403` | error | The icon '…' is missing, not a .png or .svg, a .png larger than 256x256, or for an AppImage, a Flatpak or macOS not a square standard size |
 | `IK404` | error | …: the main executable '…' is not in any payload |
 | `IK405` | error | …: '…' is not a usable package name |
 | `IK406` | error | … has file associations or URL protocols but no main executable to open them |
@@ -145,6 +147,14 @@ Every message has the form `InstallKit : error IKxxx: ...` (or `warning`), so it
 | `IK420` | error | PupNet is not installed (`dotnet tool install KuiperZone.PupNet`) |
 | `IK421` | error | Building a Flatpak needs `flatpak` and `flatpak-builder` |
 | `IK422` | error | Building a Flatpak needs the Freedesktop runtime; the message has the command that installs it |
+| `IK430` | error | … has no app ID, which macOS needs, or the ID is not usable (`com.contoso.MyApp`) |
+| `IK431` | error | …: the name or package name can't be a file name |
+| `IK432` | error | … has no main executable at the top level of the files, which a macOS app needs |
+| `IK433` | error | …: '…' is not a macOS version |
+| `IK434` | error | …: the entitlements file '…' does not exist |
+| `IK435` | error | Only some of the Apple certificates are set, or a notary profile without certificates |
+| `IK436` | error | Apple did not notarize '…'; the message has Apple's reasons |
+| `IK437` | error | `codesign` could not sign the app; the message has its reason, such as a certificate that is not in the keychain |
 
 ## Internal
 

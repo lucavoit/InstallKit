@@ -9,7 +9,7 @@
     <IncludeBuildOutput>false</IncludeBuildOutput>
     <SuppressDependenciesWhenPacking>true</SuppressDependenciesWhenPacking>
     <NoWarn>$(NoWarn);NU5128</NoWarn>
-    <Description>MSBuild SDK for InstallKit installer projects: dotnet build produces your MSI and setup bundle.</Description>
+    <Description>MSBuild SDK for InstallKit installer projects: dotnet build produces your packages for Windows (MSI, setup.exe), Linux (.deb, .rpm, AppImage, Flatpak) and macOS (.pkg).</Description>
     <_VersionPropsFile>$(IntermediateOutputPath)InstallKit.Version.props</_VersionPropsFile>
   </PropertyGroup>
 

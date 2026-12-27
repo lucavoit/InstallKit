@@ -4,12 +4,14 @@
   "classifications": [
     "Installer",
     "MSI",
-    "WiX"
+    "WiX",
+    "Linux",
+    "macOS"
   ],
   "identity": "InstallKit.Installer",
   "name": "InstallKit installer project",
   "shortName": "installkit",
-  "description": "An installer project that builds an MSI (and optionally a setup bundle) with dotnet build.",
+  "description": "An installer project that builds an MSI (and optionally a setup bundle) with dotnet build, or packages for Windows, Linux and macOS with --crossPlatform.",
   "tags": {
     "language": "C#",
     "type": "project"
@@ -49,10 +51,30 @@
       "defaultValue": "false",
       "description": "Also produce a setup .exe bundle."
     },
+    "crossPlatform": {
+      "type": "parameter",
+      "datatype": "bool",
+      "defaultValue": "false",
+      "description": "Also build for Linux (.deb, .rpm, AppImage, Flatpak) and macOS (.pkg) from the same definition."
+    },
+    "appId": {
+      "type": "parameter",
+      "datatype": "string",
+      "defaultValue": "com.example.myproduct",
+      "replaces": "com.example.myproduct",
+      "description": "With --crossPlatform: identifies the app to macOS and Flatpak, for example com.contoso.MyApp. Never change it later."
+    },
+    "email": {
+      "type": "parameter",
+      "datatype": "string",
+      "defaultValue": "support@example.com",
+      "replaces": "support@example.com",
+      "description": "With --crossPlatform: the contact that Linux packages must name."
+    },
     "sdkVersion": {
       "type": "parameter",
       "datatype": "string",
-      "defaultValue": "1.0.0",
+      "defaultValue": "2.0.0",
       "replaces": "INSTALLKIT_SDK_VERSION"
     },
     "msiUpgradeCode": {
@@ -76,7 +98,7 @@
       "datatype": "choice",
       "defaultValue": "WixSharp",
       "replaces": "INSTALLKIT_ENGINE",
-      "description": "Installer engine.",
+      "description": "Engine for the MSI.",
       "choices": [
         {
           "choice": "WixSharp",

@@ -14,6 +14,8 @@ The `ui` jobs drive the real setup dialogs with UI Automation ([`qa/UiTests`](..
 
 A separate `consumer` job checks the route a user without a monorepo takes. [`qa/consumer/Build-Consumer.ps1`](../qa/consumer/Build-Consumer.ps1) creates an installer project outside this repository from the packed NuGet packages and the `dotnet new installkit` template, points it at a folder of prebuilt files, and builds an MSI and a bundle. [`qa/tests/Consumer.Tests.ps1`](../qa/tests/Consumer.Tests.ps1) then installs and removes it. This is the test that proves the packages work without this repository.
 
+The Linux and macOS packages have their own jobs. They build [Hello Desktop](../samples/HelloDesktop.Installer/README.md), install it, open a file with it, and check its command-line tool and optional features: [`qa/linux`](../qa/linux) for `.deb`, `.rpm`, AppImage and Flatpak, and [`qa/macos`](../qa/macos) for the `.pkg`. The `build-consumer.sh` scripts there build a project outside this repository from the NuGet packages; the macOS one signs with certificates made for the test.
+
 The tests change the machine, so only run them on a disposable one. Locally, from an elevated PowerShell:
 
 ```powershell

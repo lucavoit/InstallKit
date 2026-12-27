@@ -11,7 +11,7 @@ MsiBuilder.Create("My App")
         .Directory(@"..\samples", "samples"), installedByDefault: false);       // the default UI lets users tick them (or Classic(InstallerUi.FeatureTree))
 ```
 
-- **Windows and Linux:** with `plan.App`, declare the feature on the `AppBuilder`. See [how it works on Linux](linux.md#optional-features).
+- **Every system:** with `plan.App`, declare the feature on the `AppBuilder`. A feature that is off by default is an unticked checkbox on Windows and macOS, and a package of its own on Linux. See [Linux](linux.md#optional-features) and [macOS](macos.md#optional-features), where the app must look for its files in another folder. The rest of this page is about Windows.
 - **A feature owns its files:** the lambda adds `Payload` and `Directory` entries to that feature, so a feature cannot be declared without its files, or the other way round.
 - **Always-installed files:** everything added with `Content(...)`.
 - **Command line:** `msiexec /i MyApp.msi ADDLOCAL=Samples` adds a feature and `REMOVE=Documentation` removes one. Spaces in a feature name become underscores (`Sample_files`).

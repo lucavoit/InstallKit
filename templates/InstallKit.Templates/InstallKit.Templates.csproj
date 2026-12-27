@@ -8,10 +8,10 @@
     <ContentTargetFolders>content</ContentTargetFolders>
     <NoDefaultExcludes>true</NoDefaultExcludes>
     <NoWarn>$(NoWarn);NU5128</NoWarn>
-    <Description>dotnet new templates for InstallKit installer projects.</Description>
+    <Description>dotnet new templates for InstallKit installer projects for Windows, Linux and macOS.</Description>
     <EnableDefaultItems>false</EnableDefaultItems>
     <_TemplateConfig>content/installer/.template.config/template.json</_TemplateConfig>
-    <PackageTags>dotnet-new;templates;installer;msi;wix;wixsharp;windows</PackageTags>
+    <PackageTags>dotnet-new;templates;installer;msi;wix;wixsharp;windows;linux;macos</PackageTags>
   </PropertyGroup>
   <ItemGroup>
     <Content Include="content\**" Exclude="content\**\bin\**;content\**\obj\**;$(_TemplateConfig)" />

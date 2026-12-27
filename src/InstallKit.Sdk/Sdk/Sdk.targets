@@ -7,6 +7,7 @@
       WixSharpCore  WixSharp.Core on .NET 10 (preview: no install events, no modern UI yet)
       Nfpm          nFPM: Linux .deb and .rpm packages, on Windows or Linux
       PupNet        PupNet Deploy: AppImage and Flatpak, on Linux only
+      PkgBuild      Apple's pkgbuild: macOS .pkg installers, on macOS only
     At most one of the WixSharp engines. It decides the target framework, because the installer program runs inside its process.
   -->
   <PropertyGroup>
@@ -14,6 +15,7 @@
     <_InstallKitEngines>;$(InstallKitEngine.Replace(' ', ''));</_InstallKitEngines>
     <_InstallKitWindows Condition="$(_InstallKitEngines.Contains(';WixSharp;')) or $(_InstallKitEngines.Contains(';WixSharpCore;'))">true</_InstallKitWindows>
     <_InstallKitLinux Condition="$(_InstallKitEngines.Contains(';Nfpm;')) or $(_InstallKitEngines.Contains(';PupNet;'))">true</_InstallKitLinux>
+    <_InstallKitMac Condition="$(_InstallKitEngines.Contains(';PkgBuild;'))">true</_InstallKitMac>
     <TargetFramework Condition="'$(TargetFramework)' == '' and $(_InstallKitEngines.Contains(';WixSharp;'))">net48</TargetFramework>
     <TargetFramework Condition="'$(TargetFramework)' == '' and $(_InstallKitEngines.Contains(';WixSharpCore;'))">net10.0-windows</TargetFramework>
     <TargetFramework Condition="'$(TargetFramework)' == ''">net10.0</TargetFramework>
@@ -84,9 +86,21 @@
     <PackageReference Include="InstallKit.PupNet" Version="$(InstallKitSdkVersion)" Condition="'$(InstallKitUseProjectReferences)' != 'true'" />
   </ItemGroup>
 
+  <ItemGroup Condition="'$(_InstallKitMac)' == 'true'">
+    <AssemblyAttribute Include="InstallKit.InstallerEngineAttribute">
+      <_Parameter1>InstallKit.PkgBuild.PkgBuildEngine, InstallKit.PkgBuild</_Parameter1>
+    </AssemblyAttribute>
+    <PackageReference Include="InstallKit.PkgBuild" Version="$(InstallKitSdkVersion)" Condition="'$(InstallKitUseProjectReferences)' != 'true'" />
+  </ItemGroup>
+
+  <!-- The Macs to build for: Apple Silicon and Intel, one .pkg each. -->
+  <PropertyGroup Condition="'$(_InstallKitMac)' == 'true'">
+    <InstallKitMacRuntimes Condition="'$(InstallKitMacRuntimes)' == ''">osx-arm64;osx-x64</InstallKitMacRuntimes>
+  </PropertyGroup>
+
   <Target Name="_InstallKitCheckEngine" BeforeTargets="CoreCompile">
-    <Error Code="IK005" Condition="!$([System.Text.RegularExpressions.Regex]::IsMatch('$(_InstallKitEngines)', '^;+((WixSharp|WixSharpCore|Nfpm|PupNet);+)+$'))"
-           Text="Unknown InstallKitEngine '$(InstallKitEngine)'. Use WixSharp, WixSharpCore, Nfpm, PupNet, or a list such as WixSharp;Nfpm." />
+    <Error Code="IK005" Condition="!$([System.Text.RegularExpressions.Regex]::IsMatch('$(_InstallKitEngines)', '^;+((WixSharp|WixSharpCore|Nfpm|PupNet|PkgBuild);+)+$'))"
+           Text="Unknown InstallKitEngine '$(InstallKitEngine)'. Use WixSharp, WixSharpCore, Nfpm, PupNet, PkgBuild, or a list such as WixSharp;Nfpm." />
     <Error Code="IK006" Condition="$(_InstallKitEngines.Contains(';WixSharp;')) and $(_InstallKitEngines.Contains(';WixSharpCore;'))"
            Text="InstallKitEngine '$(InstallKitEngine)' lists both WixSharp engines. They build the same MSIs, so choose one." />
   </Target>
@@ -307,6 +321,13 @@
            Text="PupNet builds AppImages and Flatpaks on Linux only. List it only there, for example &lt;InstallKitEngine Condition=&quot;'%24(OS)' != 'Windows_NT'&quot;&gt;PupNet&lt;/InstallKitEngine&gt;, and build the project once on each system." />
   </Target>
 
+  <Target Name="_InstallKitCheckMac" Condition="'$(_InstallKitMac)' == 'true'">
+    <Error Code="IK008" Condition="!$([MSBuild]::IsOSPlatform('OSX'))"
+           Text="macOS installers can only be built on macOS, because Apple's tools run nowhere else. List PkgBuild only there, for example &lt;InstallKitEngine Condition=&quot;%24([MSBuild]::IsOSPlatform('OSX'))&quot;&gt;PkgBuild&lt;/InstallKitEngine&gt;, and build the project once on each system." />
+    <Error Code="IK009" Condition="!$([System.Text.RegularExpressions.Regex]::IsMatch(';$(InstallKitMacRuntimes.Replace(' ', ''));', '^;+((osx-arm64|osx-x64);+)+$'))"
+           Text="Unknown InstallKitMacRuntimes '$(InstallKitMacRuntimes)'. Use osx-arm64, osx-x64, or both separated by a semicolon." />
+  </Target>
+
   <Target Name="_InstallKitGetPupNet" DependsOnTargets="_InstallKitCheckPupNet" Condition="$(_InstallKitEngines.Contains(';PupNet;'))">
     <InstallKitReadToolVersion ManifestPath="$(_InstallKitToolManifest)" ToolName="kuiperzone.pupnet"
                                Condition="'$(_InstallKitToolManifest)' != '' and Exists('$(_InstallKitToolManifest)')">
@@ -341,18 +362,41 @@
            Text="The version '$(InstallKitVersion)' does not fit an MSI version: major and minor can be at most 255 and the build number at most 65535 (here $(_IkMajor).$(_IkMinor).$(_IkBuild)). A counter such as a pipeline build id or a date such as 20241114 can exceed that. Keep the counter in the revision field (1.2.0.123, which MSI ignores when comparing) and bump the build number with each release, or fold the counter into the minor and build fields." />
   </Target>
 
-  <!-- One entry per payload and platform. The Windows one keeps the name and properties of the item. The Linux one is
-       "<Name>@linux-x64" and takes the same properties with its own runtime identifier, so an app is listed once. -->
+  <!-- The version properties of the command line, such as -p:Version=1.2.3, as arguments for another dotnet process. -->
+  <UsingTask TaskName="InstallKitVersionArguments" TaskFactory="RoslynCodeTaskFactory" AssemblyFile="$(MSBuildToolsPath)/Microsoft.Build.Tasks.Core.dll">
+    <ParameterGroup>
+      <Arguments ParameterType="System.String" Output="true" />
+    </ParameterGroup>
+    <Task>
+      <Code Type="Fragment" Language="cs"><![CDATA[
+        Arguments = "";
+        var given = ((Microsoft.Build.Framework.IBuildEngine6)BuildEngine).GetGlobalProperties();
+        foreach (var name in new[] { "Version", "VersionPrefix", "VersionSuffix", "AssemblyVersion", "FileVersion", "InformationalVersion" })
+        {
+            string value;
+            if (given.TryGetValue(name, out value) && value.Length > 0)
+                Arguments += " \"-p:" + name + "=" + value + "\"";
+        }
+      ]]></Code>
+    </Task>
+  </UsingTask>
+
+  <!-- One entry per payload and platform. The Windows one keeps the name and properties of the item. The others are
+       "<Name>@linux-x64", "<Name>@osx-arm64" and "<Name>@osx-x64". They take the same properties with their own runtime identifier, so an app
+       is listed once. -->
   <Target Name="InstallKitPublishPayloads">
     <ItemGroup>
+      <_InstallKitRuntime Include="linux-x64" Condition="'$(_InstallKitLinux)' == 'true'" />
+      <_InstallKitRuntime Include="$(InstallKitMacRuntimes)" Condition="'$(_InstallKitMac)' == 'true'" />
       <_InstallKitNamed Include="@(InstallerPayload)">
         <Name Condition="'%(InstallerPayload.Name)' == ''">%(InstallerPayload.Filename)</Name>
       </_InstallKitNamed>
       <_InstallKitPayload Include="@(_InstallKitNamed)" Condition="'$(_InstallKitWindows)' == 'true'" />
-      <_InstallKitPayload Include="@(_InstallKitNamed)" Condition="'$(_InstallKitLinux)' == 'true'">
-        <Name>%(_InstallKitNamed.Name)@linux-x64</Name>
-        <PublishProperties>SelfContained=true;%(_InstallKitNamed.PublishProperties);RuntimeIdentifier=linux-x64</PublishProperties>
-        <Linux>true</Linux>
+      <!-- Every payload for every runtime. -->
+      <_InstallKitCross Include="@(_InstallKitNamed)" Runtime="%(_InstallKitRuntime.Identity)" />
+      <_InstallKitPayload Include="@(_InstallKitCross)" Condition="'%(_InstallKitCross.Runtime)' != ''">
+        <Name>%(_InstallKitCross.Name)@%(_InstallKitCross.Runtime)</Name>
+        <PublishProperties>SelfContained=true;%(_InstallKitCross.PublishProperties);RuntimeIdentifier=%(_InstallKitCross.Runtime)</PublishProperties>
       </_InstallKitPayload>
       <_InstallKitPayload>
         <PublishDir>$(InstallKitPayloadDir)%(Name)\</PublishDir>
@@ -363,17 +407,20 @@
     <RemoveDir Directories="@(_InstallKitPayload->'%(PublishDir)')" />
 
     <!-- Restore runs as its own call (unique session id) so publish sees the restored assets. -->
-    <MSBuild Projects="@(_InstallKitPayload)" Condition="'%(_InstallKitPayload.Linux)' != 'true'"
+    <MSBuild Projects="@(_InstallKitPayload)" Condition="'%(_InstallKitPayload.Runtime)' == ''"
              Targets="Restore"
              Properties="Configuration=$(Configuration);MSBuildRestoreSessionId=$([System.Guid]::NewGuid());%(PublishProperties)" />
-    <MSBuild Projects="@(_InstallKitPayload)" Condition="'%(_InstallKitPayload.Linux)' != 'true'"
+    <MSBuild Projects="@(_InstallKitPayload)" Condition="'%(_InstallKitPayload.Runtime)' == ''"
              Targets="Publish"
              Properties="Configuration=$(Configuration);PublishDir=%(PublishDir);%(PublishProperties)" />
 
     <!-- The same app for a second platform, in its own process: MSBuild keeps the restore result of the first platform in memory
          for the whole build and would fail with NETSDK1047. -->
-    <Exec Condition="'%(_InstallKitPayload.Linux)' == 'true'"
-          Command="dotnet publish &quot;%(_InstallKitPayload.FullPath)&quot; -nologo &quot;-p:Configuration=$(Configuration);PublishDir=%(PublishDir);%(PublishProperties)&quot;" />
+    <InstallKitVersionArguments>
+      <Output TaskParameter="Arguments" PropertyName="_InstallKitVersionArguments" />
+    </InstallKitVersionArguments>
+    <Exec Condition="'%(_InstallKitPayload.Runtime)' != ''"
+          Command="dotnet publish &quot;%(_InstallKitPayload.FullPath)&quot; -nologo &quot;-p:Configuration=$(Configuration);PublishDir=%(PublishDir);%(PublishProperties)&quot;$(_InstallKitVersionArguments)" />
 
     <WriteLinesToFile File="$(InstallKitPayloadManifest)" Overwrite="true"
                       Lines="@(_InstallKitPayload->'%(Name)=%(PublishDir)')" />
@@ -387,10 +434,10 @@
   <Target Name="InstallKitBuild"
           AfterTargets="Build"
           Condition="'$(InstallKitBuildOnBuild)' == 'true' and '$(DesignTimeBuild)' != 'true'"
-          DependsOnTargets="_InstallKitCheckPupNet;_InstallKitCheckVersion;InstallKitRestoreTools;_InstallKitGetPupNet;InstallKitPublishPayloads">
+          DependsOnTargets="_InstallKitCheckPupNet;_InstallKitCheckMac;_InstallKitCheckVersion;InstallKitRestoreTools;_InstallKitGetPupNet;InstallKitPublishPayloads">
 
     <Error Code="IK003" Condition="'$(_InstallKitWindows)' == 'true' and '$(OS)' != 'Windows_NT'"
-           Text="Building MSIs needs Windows (WiX and the WixSharp engine run on .NET Framework). Build on a Windows machine or agent, or do not enable InstallKitBuildOnBuild on this machine. To build only the Linux packages here, pass -p:InstallKitEngine=Nfpm (.deb and .rpm) or PupNet (AppImage and Flatpak)." />
+           Text="Building MSIs needs Windows (WiX and the WixSharp engine run on .NET Framework). Build on a Windows machine or agent, or do not enable InstallKitBuildOnBuild on this machine. To build only the Linux packages here, pass -p:InstallKitEngine=Nfpm (.deb and .rpm) or PupNet (AppImage and Flatpak), or on a Mac PkgBuild (.pkg)." />
 
     <Error Code="IK004"
            Condition="'$(_InstallKitWixMajor)' != '' and $(_InstallKitWixMajor) &gt;= 7 and '$(InstallKitAcceptWixEula)' == ''"
@@ -414,6 +461,9 @@
       <_InstallKitEnv Include="INSTALLKIT_SIGN_COMMAND=$(InstallKitSignCommand)" Condition="'$(InstallKitSignCommand)' != ''" />
       <_InstallKitEnv Include="INSTALLKIT_APPIMAGETOOL_DIR=$(_InstallKitAppImageToolDir)" Condition="'$(_InstallKitAppImageToolDir)' != ''" />
       <_InstallKitEnv Include="INSTALLKIT_PUPNET_TOOL_ROOT=$(_InstallKitToolRoot)" Condition="'$(_InstallKitPupNetVersion)' != ''" />
+      <_InstallKitEnv Include="INSTALLKIT_MAC_APP_IDENTITY=$(InstallKitMacAppIdentity)" Condition="'$(InstallKitMacAppIdentity)' != ''" />
+      <_InstallKitEnv Include="INSTALLKIT_MAC_INSTALLER_IDENTITY=$(InstallKitMacInstallerIdentity)" Condition="'$(InstallKitMacInstallerIdentity)' != ''" />
+      <_InstallKitEnv Include="INSTALLKIT_MAC_NOTARY_PROFILE=$(InstallKitMacNotaryProfile)" Condition="'$(InstallKitMacNotaryProfile)' != ''" />
       <_InstallKitEnv Include="INSTALLKIT_WIX_ACCEPT_EULA=$(InstallKitAcceptWixEula)" Condition="'$(InstallKitAcceptWixEula)' != ''" />
     </ItemGroup>
 

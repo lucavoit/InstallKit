@@ -7,14 +7,15 @@ namespace InstallKit
 {
     /// <summary>
     /// One application, described once. The engines of the project decide what is built from it: an MSI with a Windows engine,
-    /// Linux packages with a Linux engine.
+    /// Linux packages with a Linux engine, a .pkg with a macOS engine.
     /// </summary>
     public sealed class AppDefinition
     {
-        internal AppDefinition(MsiDefinition msi, LinuxPackageDefinition linux)
+        internal AppDefinition(MsiDefinition msi, LinuxPackageDefinition linux, MacPackageDefinition mac)
         {
             Msi = msi;
             Linux = linux;
+            Mac = mac;
         }
 
         /// <summary>The MSI, for example to chain it into a bundle. Only built when the project has a Windows engine.</summary>
@@ -22,13 +23,16 @@ namespace InstallKit
 
         /// <summary>The Linux package. Only built when the project has a Linux engine.</summary>
         public LinuxPackageDefinition Linux { get; }
+
+        /// <summary>The macOS installer. Only built when the project has a macOS engine.</summary>
+        public MacPackageDefinition Mac { get; }
     }
 
-    /// <summary>Fluent builder for an application that is the same on every platform, except for what <see cref="Windows"/> and <see cref="Linux"/> add.</summary>
+    /// <summary>Fluent builder for an application that is the same on every platform, except for what <see cref="Windows"/>, <see cref="Linux"/> and <see cref="Mac"/> add.</summary>
     public sealed class AppBuilder
     {
         readonly string name;
-        string? publisher, contact, description, executable, icon;
+        string? publisher, contact, description, executable, icon, appId;
         bool menuShortcut = true;
         readonly List<PayloadSource> payloads = new List<PayloadSource>();
         readonly List<OptionalFeature> features = new List<OptionalFeature>();
@@ -36,6 +40,8 @@ namespace InstallKit
         readonly List<UrlProtocol> protocols = new List<UrlProtocol>();
         readonly List<Action<MsiBuilder>> windows = new List<Action<MsiBuilder>>();
         readonly List<Action<LinuxPackageBuilder>> linux = new List<Action<LinuxPackageBuilder>>();
+
+        readonly List<Action<MacPackageBuilder>> mac = new List<Action<MacPackageBuilder>>();
 
         AppBuilder(string name) => this.name = name;
 
@@ -49,6 +55,12 @@ namespace InstallKit
             return this;
         }
 
+        /// <summary>
+        /// Identifies the app to macOS and Flatpak, for example <c>com.contoso.MyApp</c>. Never change it: they would see another app.
+        /// Windows uses the upgrade code instead.
+        /// </summary>
+        public AppBuilder WithAppId(string id) { appId = id; return this; }
+
         public AppBuilder WithDescription(string text) { description = text; return this; }
 
         /// <summary>The program to start, without <c>.exe</c>.</summary>
@@ -57,7 +69,7 @@ namespace InstallKit
         /// <summary>One .png (at most 256x256) for every platform. The Windows .ico is made from it.</summary>
         public AppBuilder WithIcon(string pngFile) { icon = pngFile; return this; }
 
-        /// <summary>Start menu shortcut on Windows, application menu entry on Linux. Default <c>true</c>.</summary>
+        /// <summary>Start menu shortcut on Windows, application menu entry on Linux. macOS always lists the app. Default <c>true</c>.</summary>
         public AppBuilder WithMenuShortcut(bool enabled) { menuShortcut = enabled; return this; }
 
         /// <summary>The files. A payload is published for each platform the engines build for.</summary>
@@ -70,6 +82,7 @@ namespace InstallKit
         /// <summary>
         /// An optional part of the app, with its files. On Windows users pick it in the setup. On Linux a feature that is installed
         /// by default is part of the main package, and any other becomes a package of its own (<c>my-app-samples</c>).
+        /// On macOS a feature that is installed by default is part of the app, and any other is a checkbox in the installer.
         /// </summary>
         public AppBuilder Feature(string featureName, string? text, Action<AppContentBuilder> content, bool installedByDefault = true)
         {
@@ -90,6 +103,9 @@ namespace InstallKit
 
         /// <summary>Linux-only settings. Runs after the shared ones, so it can also override them. Ignored without a Linux engine.</summary>
         public AppBuilder Linux(Action<LinuxPackageBuilder> configure) { linux.Add(configure); return this; }
+
+        /// <summary>macOS-only settings. Runs after the shared ones, so it can also override them. Ignored without a macOS engine.</summary>
+        public AppBuilder Mac(Action<MacPackageBuilder> configure) { mac.Add(configure); return this; }
 
         internal AppDefinition Build(InstallerContext context)
         {
@@ -112,6 +128,7 @@ namespace InstallKit
             {
                 Description = description,
                 Maintainer = contact == null ? null : $"{publisher} <{contact}>",
+                AppId = appId,
                 MainExecutable = executable,
                 IconFile = icon,
                 MenuShortcut = menuShortcut,
@@ -123,7 +140,20 @@ namespace InstallKit
             foreach (var configure in linux)
                 configure(package);
 
-            return new AppDefinition(msi.Build(), package.Build());
+            var macPackage = MacPackageBuilder.Create(name).WithValuesFrom(new MacPackageDefinition(name)
+            {
+                AppId = appId,
+                MainExecutable = executable,
+                IconFile = icon,
+                Payloads = payloads.ToList(),
+                Features = features.ToList(),
+                FileAssociations = associations.ToList(),
+                UrlProtocols = protocols.ToList(),
+            });
+            foreach (var configure in mac)
+                configure(macPackage);
+
+            return new AppDefinition(msi.Build(), package.Build(), macPackage.Build());
         }
 
         static string TrimExe(string file) =>

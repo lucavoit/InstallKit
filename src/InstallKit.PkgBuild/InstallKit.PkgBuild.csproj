@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    macOS engine: makes a .app bundle and runs Apple's pkgbuild and productbuild to put it in a .pkg installer. Signs with codesign and
+    notarizes with notarytool, using the certificates in the keychain of the person who builds. .NET Standard 2.0 like the Linux engines.
+  -->
+  <PropertyGroup>
+    <TargetFramework>netstandard2.0</TargetFramework>
+    <RootNamespace>InstallKit.PkgBuild</RootNamespace>
+    <Description>macOS engine for InstallKit: .app bundles in .pkg installers, signed and notarized with your own Apple certificates. Runs on macOS.</Description>
+    <PackageTags>installer;macos;pkg;app-bundle;notarization;msbuild</PackageTags>
+    <IncludeSymbols>true</IncludeSymbols>
+    <SymbolPackageFormat>snupkg</SymbolPackageFormat>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\InstallKit.Abstractions\InstallKit.Abstractions.csproj" />
+    <InternalsVisibleTo Include="InstallKit.PkgBuild.Tests" />
+  </ItemGroup>
+</Project>

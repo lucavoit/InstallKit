@@ -1,7 +1,7 @@
 <Project>
   <!--
     Inside this repo the sample imports the SDK from source. In your own repo this whole header is just:
-      <Project Sdk="InstallKit.Sdk/1.0.0">
+      <Project Sdk="InstallKit.Sdk/2.0.0">
   -->
   <PropertyGroup>
     <InstallKitUseProjectReferences>true</InstallKitUseProjectReferences>
@@ -9,21 +9,26 @@
   <Import Project="..\..\src\InstallKit.Sdk\Sdk\Sdk.props" />
 
   <PropertyGroup>
-    <!-- MSIs need Windows, and AppImages and Flatpaks need Linux. The .deb and .rpm build on both. -->
+    <!-- MSIs need Windows, AppImages and Flatpaks need Linux, and .pkg installers need a Mac. The .deb and .rpm build on Windows and Linux. -->
     <InstallKitEngine Condition="'$(InstallKitEngine)' == '' and '$(OS)' == 'Windows_NT'">WixSharp;Nfpm</InstallKitEngine>
+    <InstallKitEngine Condition="'$(InstallKitEngine)' == '' and $([MSBuild]::IsOSPlatform('OSX'))">PkgBuild</InstallKitEngine>
     <InstallKitEngine Condition="'$(InstallKitEngine)' == ''">Nfpm;PupNet</InstallKitEngine>
   </PropertyGroup>
 
   <ItemGroup>
-    <!-- Listed once: published for win-x64, and again for linux-x64 because of the Linux engines. -->
+    <!-- Each is listed once: published for win-x64, and again for the systems of the other engines. -->
     <InstallerPayload Include="..\HelloDesktop\HelloDesktop.csproj"
                       PublishProperties="RuntimeIdentifier=win-x64;SelfContained=true" />
+    <!-- One small file, because it is published without the parts of .NET that it doesn't use. -->
+    <InstallerPayload Include="..\HelloDesktop.Cli\HelloDesktop.Cli.csproj"
+                      PublishProperties="RuntimeIdentifier=win-x64;SelfContained=true;PublishSingleFile=true;PublishTrimmed=true" />
   </ItemGroup>
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\InstallKit.WixSharp\InstallKit.WixSharp.csproj" Condition="$(InstallKitEngine.Contains('WixSharp'))" />
     <ProjectReference Include="..\..\src\InstallKit.Nfpm\InstallKit.Nfpm.csproj" Condition="$(InstallKitEngine.Contains('Nfpm'))" />
     <ProjectReference Include="..\..\src\InstallKit.PupNet\InstallKit.PupNet.csproj" Condition="$(InstallKitEngine.Contains('PupNet'))" />
+    <ProjectReference Include="..\..\src\InstallKit.PkgBuild\InstallKit.PkgBuild.csproj" Condition="$(InstallKitEngine.Contains('PkgBuild'))" />
     <!-- In this repo the generator comes from source; the InstallKit.Abstractions package ships it automatically. -->
     <ProjectReference Include="..\..\src\InstallKit.Generators\InstallKit.Generators.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
   </ItemGroup>

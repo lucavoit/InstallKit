@@ -53,12 +53,13 @@ namespace InstallKit
             }
         }
 
-        /// <summary>Validates the plan, builds every MSI, bundle and Linux package, and returns the output paths.</summary>
+        /// <summary>Validates the plan, builds every MSI, bundle, Linux package and macOS installer, and returns the output paths.</summary>
         public static IReadOnlyList<string> Build(InstallerPlan plan, params IInstallerEngine[] engines)
         {
             var windows = engines.OfType<IWindowsEngine>().FirstOrDefault();
             var linux = engines.OfType<ILinuxEngine>().ToList();
-            plan.ExpandApps(windows != null, linux.Count > 0);
+            var mac = engines.OfType<IMacEngine>().FirstOrDefault();
+            plan.ExpandApps(windows != null, linux.Count > 0, mac != null);
             foreach (var package in plan.LinuxPackages.Where(p => p.Formats.Count == 0))
                 package.Formats = DefaultFormats(package, linux.SelectMany(e => e.Formats).Distinct().ToList());
             CheckEngines(plan, engines, windows);
@@ -114,6 +115,16 @@ namespace InstallKit
                 }
             }
 
+            foreach (var package in plan.MacPackages)
+            {
+                foreach (var architecture in MacPackageDefinition.Architectures(plan.Context))
+                {
+                    var path = mac!.BuildPackage(package, architecture, plan.Context);
+                    EnsureBuilt(path, $"{architecture} macOS installer '{package.Name}'", mac);
+                    outputs.Add(path);
+                }
+            }
+
             return outputs;
         }
 
@@ -122,7 +133,7 @@ namespace InstallKit
         {
             if (!string.IsNullOrWhiteSpace(package.AppId) || formats.Count < 2 || !formats.Remove(LinuxFormat.Flatpak))
                 return formats;
-            Console.WriteLine($"InstallKit: no Flatpak of '{package.Name}', because it has no app ID. To build one, add .Linux(l => l.WithAppId(\"com.contoso.MyApp\")).");
+            Console.WriteLine($"InstallKit: no Flatpak of '{package.Name}', because it has no app ID. To build one, add .WithAppId(\"com.contoso.MyApp\").");
             return formats;
         }
 
@@ -135,6 +146,9 @@ namespace InstallKit
             var errors = new List<ValidationError>();
             if (windows == null && plan.Msis.Count + plan.Bundles.Count > 0)
                 errors.Add(new ValidationError("IK400", "The plan has an MSI or bundle, but no Windows engine is configured. Add WixSharp to InstallKitEngine."));
+
+            if (plan.MacPackages.Count > 0 && !engines.OfType<IMacEngine>().Any())
+                errors.Add(new ValidationError("IK401", $"No configured engine builds macOS installers, which '{plan.MacPackages[0].Name}' is. Add PkgBuild to InstallKitEngine."));
 
             foreach (var package in plan.LinuxPackages)
                 foreach (var format in package.Formats.Where(f => LinuxEngineFor(engines, f) == null))

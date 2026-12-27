@@ -13,5 +13,7 @@ Signing a bundle `.exe` after the build would leave its engine and the MSIs insi
   `AzureSignTool sign -kvu https://my-vault.vault.azure.net -kvm -kvc my-cert -tr http://timestamp.digicert.com {file}`
 - **Code:** `plan.UseSigner(new MySigner())` with your own `IFileSigner`.
 
+This is for MSIs and bundles. macOS installers are signed with your Apple certificates, see [macOS installers](macos.md#signing-and-notarization).
+
 ---
 ← [Prerequisites](prerequisites.md) · [Docs index](README.md) · [Versions side by side](side-by-side.md) →

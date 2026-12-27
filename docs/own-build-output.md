@@ -22,7 +22,7 @@ return InstallerHost.Run(args, plan =>
 ```
 
 ```xml
-<Project Sdk="InstallKit.Sdk/1.0.0">
+<Project Sdk="InstallKit.Sdk/2.0.0">
   <!-- No InstallerPayload: the files come from outside this repository. -->
 </Project>
 ```

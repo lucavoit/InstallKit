@@ -6,10 +6,12 @@
     <Project Path="src/InstallKit.WixSharp.Core/InstallKit.WixSharp.Core.csproj" />
     <Project Path="src/InstallKit.Nfpm/InstallKit.Nfpm.csproj" />
     <Project Path="src/InstallKit.PupNet/InstallKit.PupNet.csproj" />
+    <Project Path="src/InstallKit.PkgBuild/InstallKit.PkgBuild.csproj" />
     <Project Path="src/InstallKit.Sdk/InstallKit.Sdk.csproj" />
     <Project Path="src/InstallKit.Tool/InstallKit.Tool.csproj" />
   </Folder>
   <Folder Name="/samples/">
+    <Project Path="samples/HelloDesktop.Cli/HelloDesktop.Cli.csproj" />
     <Project Path="samples/HelloDesktop/HelloDesktop.csproj" />
     <Project Path="samples/HelloDesktop.Installer/HelloDesktop.Installer.csproj" />
     <Project Path="samples/HelloService/HelloService.csproj" />
@@ -29,6 +31,7 @@
     <Project Path="tests/InstallKit.Abstractions.Tests/InstallKit.Abstractions.Tests.csproj" />
     <Project Path="tests/InstallKit.Nfpm.Tests/InstallKit.Nfpm.Tests.csproj" />
     <Project Path="tests/InstallKit.PupNet.Tests/InstallKit.PupNet.Tests.csproj" />
+    <Project Path="tests/InstallKit.PkgBuild.Tests/InstallKit.PkgBuild.Tests.csproj" />
     <Project Path="tests/InstallKit.Sdk.Tests/InstallKit.Sdk.Tests.csproj" />
     <Project Path="tests/InstallKit.Tool.Tests/InstallKit.Tool.Tests.csproj" />
     <Project Path="tests/InstallKit.WixSharp.Tests/InstallKit.WixSharp.Tests.csproj" />

@@ -1,10 +1,8 @@
 using System;
 using System.Collections.Generic;
-using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Runtime.InteropServices;
-using System.Text;
 
 namespace InstallKit.PupNet
 {
@@ -46,7 +44,7 @@ namespace InstallKit.PupNet
                 PupNetConfig.WriteExtension(package, context, work);
             else
                 PupNetConfig.Write(package, format, context, work, File.Exists(runtime) ? runtime : null);
-            Run("chmod", new[] { "+x", Path.Combine(work, PupNetConfig.ScriptFile) });
+            ToolProcess.Run("chmod", new[] { "+x", Path.Combine(work, PupNetConfig.ScriptFile) });
 
             // PupNet works in a short folder of its own and reads the config through a link in it. It can't run a script whose path has
             // a space, flatpak-builder fails when the path is too long, and two builds of an app would share PupNet's default folder.
@@ -55,15 +53,15 @@ namespace InstallKit.PupNet
             try
             {
                 var link = Path.Combine(temp, "config");
-                Run("ln", new[] { "-s", work, link });
+                ToolProcess.Run("ln", new[] { "-s", work, link });
                 var file = PupNetConfig.FileName(package, format, context);
                 var arguments = pupnet.Arguments.Concat(new[]
                 {
                     Path.Combine(link, PupNetConfig.ConfigFile), "--kind", format.ToString().ToLowerInvariant(), "--runtime", "linux-x64", "--output", file, "--skip-yes",
                 });
                 if (extension)
-                    Run(Path.Combine(work, PupNetConfig.ScriptFile), new string[0], null, environment => environment["TMPDIR"] = temp);
-                else Run(pupnet.Program, arguments, pupnet.Directory, environment =>
+                    ToolProcess.Run(Path.Combine(work, PupNetConfig.ScriptFile), new string[0], null, environment => environment["TMPDIR"] = temp);
+                else ToolProcess.Run(pupnet.Program, arguments, pupnet.Directory, environment =>
                 {
                     environment["TMPDIR"] = temp;
                     environment["APPIMAGE_EXTRACT_AND_RUN"] = "1"; // appimagetool is an AppImage, and build machines often lack FUSE
@@ -116,41 +114,6 @@ namespace InstallKit.PupNet
 
         static InstallerValidationException Error(string code, string message) => new InstallerValidationException(new[] { new ValidationError(code, message) });
 
-        static bool Succeeds(string program, params string[] arguments) => Start(program, arguments, null, null).ExitCode == 0;
-
-        static void Run(string program, IEnumerable<string> arguments, string? directory = null, Action<IDictionary<string, string>>? configure = null)
-        {
-            var (exitCode, output) = Start(program, arguments, directory, configure);
-            if (exitCode != 0)
-                throw new InvalidOperationException($"{Path.GetFileName(program)} failed with exit code {exitCode}: {output}");
-        }
-
-        static (int ExitCode, string Output) Start(string program, IEnumerable<string> arguments, string? directory, Action<IDictionary<string, string>>? configure)
-        {
-            // .NET Standard 2.0 has no argument list. Inside quotes only '"' and a '\' before one are special.
-            var line = string.Join(" ", arguments.Select(a => "\"" + a.Replace("\\\"", "\\\\\"").Replace("\"", "\\\"") + "\""));
-            var start = new ProcessStartInfo(program, line) { UseShellExecute = false, RedirectStandardOutput = true, RedirectStandardError = true };
-            if (directory != null)
-                start.WorkingDirectory = directory;
-            configure?.Invoke(start.Environment);
-
-            var output = new StringBuilder();
-            void Collect(object sender, DataReceivedEventArgs e)
-            {
-                if (e.Data != null)
-                    lock (output) output.AppendLine(e.Data);
-            }
-
-            using (var process = new Process { StartInfo = start })
-            {
-                process.OutputDataReceived += Collect;
-                process.ErrorDataReceived += Collect;
-                process.Start();
-                process.BeginOutputReadLine();
-                process.BeginErrorReadLine();
-                process.WaitForExit();
-                return (process.ExitCode, output.ToString().Trim());
-            }
-        }
+        static bool Succeeds(string program, params string[] arguments) => ToolProcess.Start(program, arguments).ExitCode == 0;
     }
 }

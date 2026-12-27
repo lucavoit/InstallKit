@@ -14,7 +14,7 @@ namespace InstallKit
             Message = message;
         }
 
-        /// <summary>An MSI condition, for example <c>VersionNT64</c> or <c>WindowsBuild &gt;= 19041</c>. The setup runs when it is true.</summary>
+        /// <summary>An MSI condition, for example <c>VersionNT64</c>. The setup runs when it is true.</summary>
         public string Condition { get; }
 
         /// <summary>What the user sees when the condition is false.</summary>
@@ -57,6 +57,11 @@ namespace InstallKit
         /// <summary>The property that holds the .NET Framework 4.x <c>Release</c> number.</summary>
         public const string NetFrameworkReleaseProperty = "INSTALLKIT_NETFX_RELEASE";
 
+        /// <summary>
+        /// The property that holds the build number of Windows. Windows Installer's own <c>WindowsBuild</c> is 9600 on every Windows since 8.1.
+        /// </summary>
+        public const string WindowsBuildProperty = "INSTALLKIT_WINDOWS_BUILD";
+
         public const string WebView2MachineProperty = "INSTALLKIT_WEBVIEW2";
 
         public const string WebView2UserProperty = "INSTALLKIT_WEBVIEW2_USER";
@@ -87,6 +92,12 @@ namespace InstallKit
 
         public static string NetFrameworkCondition(NetFrameworkVersion version) =>
             LaunchConditionDefaults.UnlessInstalled($"{NetFrameworkReleaseProperty} >= \"#{NetFrameworkRelease(version)}\"");
+
+        public static RegistryPropertySearch WindowsBuildSearch() =>
+            new RegistryPropertySearch(WindowsBuildProperty, RegistryHive.LocalMachine, @"SOFTWARE\Microsoft\Windows NT\CurrentVersion", "CurrentBuildNumber", win64: true);
+
+        public static string WindowsBuildCondition(int minimumBuild) =>
+            LaunchConditionDefaults.UnlessInstalled($"{WindowsBuildProperty} >= {minimumBuild}");
 
         public static RegistryPropertySearch[] WebView2Searches() => new[]
         {

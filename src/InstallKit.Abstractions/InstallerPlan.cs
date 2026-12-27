@@ -12,6 +12,8 @@ namespace InstallKit
         readonly List<AppDefinition> apps = new List<AppDefinition>();
         readonly List<LinuxPackageDefinition> linuxPackages = new List<LinuxPackageDefinition>();
 
+        readonly List<MacPackageDefinition> macPackages = new List<MacPackageDefinition>();
+
         public InstallerPlan(InstallerContext context) => Context = context;
 
         public InstallerContext Context { get; }
@@ -21,6 +23,8 @@ namespace InstallKit
         public IReadOnlyList<BundleDefinition> Bundles => bundles;
 
         public IReadOnlyList<LinuxPackageDefinition> LinuxPackages => linuxPackages;
+
+        public IReadOnlyList<MacPackageDefinition> MacPackages => macPackages;
 
         /// <summary>
         /// Adds an application, described once for every platform. The engines of the project decide what is built from it.
@@ -33,7 +37,7 @@ namespace InstallKit
         }
 
         /// <summary>Turns every app into the packages the configured engines can build.</summary>
-        internal void ExpandApps(bool windows, bool linux)
+        internal void ExpandApps(bool windows, bool linux, bool mac)
         {
             foreach (var app in apps)
             {
@@ -41,6 +45,8 @@ namespace InstallKit
                     msis.Add(app.Msi);
                 if (linux)
                     linuxPackages.Add(app.Linux);
+                if (mac)
+                    macPackages.Add(app.Mac);
             }
             apps.Clear();
         }
@@ -50,6 +56,14 @@ namespace InstallKit
         {
             var package = (builder ?? throw new ArgumentNullException(nameof(builder))).Build();
             linuxPackages.Add(package);
+            return package;
+        }
+
+        /// <summary>Adds a macOS installer, built once per architecture.</summary>
+        public MacPackageDefinition Mac(MacPackageBuilder builder)
+        {
+            var package = (builder ?? throw new ArgumentNullException(nameof(builder))).Build();
+            macPackages.Add(package);
             return package;
         }
 

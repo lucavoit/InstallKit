@@ -38,7 +38,7 @@ namespace InstallKit
             var errors = new List<ValidationError>();
             var context = plan.Context;
 
-            if (plan.Msis.Count == 0 && plan.Bundles.Count == 0 && plan.LinuxPackages.Count == 0)
+            if (plan.Msis.Count == 0 && plan.Bundles.Count == 0 && plan.LinuxPackages.Count == 0 && plan.MacPackages.Count == 0)
                 errors.Add(new ValidationError("IK100", "The installer plan is empty. Add at least one plan.Msi(...) or plan.Bundle(...)."));
 
             var upgradeCodes = new Dictionary<Guid, string>();
@@ -111,6 +111,9 @@ namespace InstallKit
 
             foreach (var package in plan.LinuxPackages)
                 CheckLinuxPackage(errors, package, context);
+
+            foreach (var package in plan.MacPackages)
+                CheckMacPackage(errors, package, context);
 
             foreach (var bundle in plan.Bundles)
             {
@@ -372,10 +375,89 @@ namespace InstallKit
                 errors.Add(new ValidationError("IK244", $"{label}: the main executable '{executable}' is in an optional feature, but the menu entry needs it. Move it to .Content(...)."));
         }
 
-        /// <summary>The files a payload installs on Linux: path below the install folder and source path. Empty when the payload is missing.</summary>
-        public static IEnumerable<KeyValuePair<string, string>> LinuxFiles(PayloadSource payload, InstallerContext context)
+        static void CheckMacPackage(List<ValidationError> errors, MacPackageDefinition package, InstallerContext context)
         {
-            var directory = ResolvePayload(payload, context, "linux-x64");
+            var label = $"macOS installer '{package.Name}'";
+
+            if (string.IsNullOrWhiteSpace(package.AppId))
+                errors.Add(new ValidationError("IK430", $"{label} has no app ID, which macOS needs. Add .WithAppId(\"com.contoso.MyApp\") and never change it afterwards."));
+            else if (!System.Text.RegularExpressions.Regex.IsMatch(package.AppId!, @"^[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+\z"))
+                errors.Add(new ValidationError("IK430", $"{label}: '{package.AppId}' is not a usable app ID. Use letters, digits and '-' in at least two parts separated by dots, for example com.contoso.MyApp."));
+
+            if (string.IsNullOrWhiteSpace(package.Name) || package.Name.StartsWith(".", StringComparison.Ordinal) || package.Name.IndexOfAny(new[] { '/', ':', '\n', '\r' }) >= 0)
+                errors.Add(new ValidationError("IK431", $"{label}: the name is also the file name of the app, so it must not be empty, start with '.' or contain '/' or ':'."));
+            if (!System.Text.RegularExpressions.Regex.IsMatch(package.ResolvedPackageName, @"^[A-Za-z0-9][A-Za-z0-9._-]*\z"))
+                errors.Add(new ValidationError("IK431", $"{label}: '{package.ResolvedPackageName}' is not a usable file name. Set one with .Mac(m => m.WithPackageName(\"my-app\"))."));
+
+            if (package.AppPayloads.Count == 0)
+                errors.Add(new ValidationError("IK110", $"{label} has no files. Add .Content(c => c.Payload(\"MyApp\"))."));
+
+            var executable = package.MainExecutable;
+            if (string.IsNullOrWhiteSpace(executable))
+                errors.Add(new ValidationError("IK432", $"{label} has no main executable, which a macOS app needs. Add .WithMainExecutable(\"MyApp\")."));
+            else if (executable!.IndexOfAny(new[] { '/', '\\' }) >= 0)
+                errors.Add(new ValidationError("IK432", $"{label}: the main executable '{executable}' is in a folder. macOS needs it at the top level of the files."));
+
+            foreach (var architecture in MacPackageDefinition.Architectures(context))
+            {
+                var runtime = MacPackageDefinition.RuntimeIdentifier(architecture);
+                var missing = false;
+                foreach (var payload in package.Payloads)
+                {
+                    var directory = ResolvePayload(payload, context, runtime);
+                    if (directory == null)
+                        errors.Add(new ValidationError("IK111", $"{label} uses payload '{payload.PayloadName}', but the project has no <InstallerPayload> with that name that was published for {runtime}."));
+                    else if (!Directory.Exists(directory))
+                        errors.Add(new ValidationError("IK112", $"{label}: payload directory '{directory}' does not exist."));
+                    missing |= directory == null || !Directory.Exists(directory);
+                }
+
+                bool Has(IEnumerable<PayloadSource> payloads) => payloads.SelectMany(p => Files(p, context, runtime)).Any(f => f.Key == executable);
+                if (missing || string.IsNullOrWhiteSpace(executable) || Has(package.AppPayloads))
+                    continue;
+                errors.Add(package.Payloads.Count > package.AppPayloads.Count && Has(package.Payloads)
+                    ? new ValidationError("IK244", $"{label}: the main executable '{executable}' is in an optional feature that is not installed by default, but the app needs it. Move it to .Content(...).")
+                    : new ValidationError("IK404", $"{label}: the main executable '{executable}' is not in the files for {runtime}. Write it with the same capitals and without .exe."));
+            }
+
+            CheckFeatures(errors, package.Features, package.Payloads, label);
+
+            foreach (var association in package.FileAssociations.Where(a => !FileAssociation.IsValidExtension(a.Extension)))
+                errors.Add(new ValidationError("IK190", $"{label}: '{association.Extension}' is not a valid file extension. Write it with its dot, for example \".foo\"."));
+            foreach (var protocol in package.UrlProtocols.Where(p => !UrlProtocol.IsValidScheme(p.Scheme)))
+                errors.Add(new ValidationError("IK191", $"{label}: '{protocol.Scheme}' is not a valid URL scheme. Use letters, digits, '+', '-' and '.', starting with a letter, and no '://'."));
+
+            if (!System.Text.RegularExpressions.Regex.IsMatch(package.MinimumSystemVersion ?? string.Empty, @"^\d+(\.\d+){1,2}\z"))
+                errors.Add(new ValidationError("IK433", $"{label}: '{package.MinimumSystemVersion}' is not a macOS version. Use one such as 12.0."));
+            if (!string.IsNullOrWhiteSpace(package.EntitlementsFile) && !File.Exists(package.EntitlementsFile))
+                errors.Add(new ValidationError("IK434", $"{label}: the entitlements file '{package.EntitlementsFile}' does not exist."));
+
+            if (!string.IsNullOrWhiteSpace(package.IconFile))
+                CheckMacIcon(errors, package.IconFile!, label);
+        }
+
+        static void CheckMacIcon(List<ValidationError> errors, string icon, string label)
+        {
+            const string hint = "Use an .icns file, or a square .png of 128, 256, 512 or 1024 pixels. Set one for macOS alone with .Mac(m => m.WithIconFile(\"icon.icns\")).";
+            if (!File.Exists(icon))
+                errors.Add(new ValidationError("IK403", $"{label}: the icon '{icon}' does not exist."));
+            else if (string.Equals(Path.GetExtension(icon), ".png", StringComparison.OrdinalIgnoreCase))
+            {
+                var (width, height) = PngIcon.Size(icon);
+                if (width != height || !new[] { 128, 256, 512, 1024 }.Contains(width))
+                    errors.Add(new ValidationError("IK403", $"{label}: the icon '{icon}' is {width}x{height}. {hint}"));
+            }
+            else if (!string.Equals(Path.GetExtension(icon), ".icns", StringComparison.OrdinalIgnoreCase))
+                errors.Add(new ValidationError("IK403", $"{label}: macOS can't use the icon '{icon}'. {hint}"));
+        }
+
+        /// <summary>The files a payload installs on Linux: path below the install folder and source path. Empty when the payload is missing.</summary>
+        public static IEnumerable<KeyValuePair<string, string>> LinuxFiles(PayloadSource payload, InstallerContext context) => Files(payload, context, "linux-x64");
+
+        /// <summary>The files a payload published for a runtime identifier installs: path below the install folder and source path.</summary>
+        internal static IEnumerable<KeyValuePair<string, string>> Files(PayloadSource payload, InstallerContext context, string runtimeIdentifier)
+        {
+            var directory = ResolvePayload(payload, context, runtimeIdentifier);
             if (directory == null || !Directory.Exists(directory))
                 yield break;
 

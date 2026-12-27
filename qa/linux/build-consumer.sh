@@ -57,4 +57,14 @@ $sudo apt-get install -y "./$out/consumer-demo_1.2.3_amd64.deb"
 $sudo apt-get remove -y consumer-demo
 [ "$(APPIMAGE_EXTRACT_AND_RUN=1 "$out/consumer-demo-1.2.3-x86_64.AppImage")" = "Hello from the package." ]
 [ ! -e "$out"/*.flatpak ] # needs an app ID
+
+# The project template with --crossPlatform, as a user would run it.
+dotnet new install "$(ls "$packages"/InstallKit.Templates.*.nupkg | head -1)" >/dev/null
+dotnet new installkit -n Template.Installer --crossPlatform --bundle --product "Template Demo" --manufacturer Contoso \
+  --appId com.contoso.TemplateDemo --email support@contoso.com --payload ../App/App.csproj
+dotnet build Template.Installer -c Release -p:Version=1.2.3 -p:InstallKitBuildOnBuild=true -p:InstallKitEngine=Nfpm
+$sudo apt-get install -y ./Template.Installer/bin/installer/Release/template-demo_1.2.3_amd64.deb
+[ "$(template-demo)" = "Hello from the package." ]
+$sudo apt-get remove -y template-demo
+dotnet new uninstall InstallKit.Templates >/dev/null
 echo "OK"
