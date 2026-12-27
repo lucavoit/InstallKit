@@ -1,6 +1,6 @@
 using InstallKit;
 
-// One definition for every engine in InstallKitEngine: an MSI with WixSharp, .deb and .rpm with Nfpm.
+// One definition for every engine in InstallKitEngine: an MSI with WixSharp, .deb and .rpm with Nfpm, AppImage and Flatpak with PupNet.
 return InstallerHost.Run(args, plan =>
     plan.App(AppBuilder.Create("Hello Desktop")
         .WithPublisher("Contoso", "support@contoso.com")
@@ -8,8 +8,10 @@ return InstallerHost.Run(args, plan =>
         .WithMainExecutable("HelloDesktop")
         .WithIcon("icon.png")
         .Content(c => c.Payload("HelloDesktop"))
-        // Unticked in the Windows setup, and the separate package hello-desktop-examples on Linux.
+        // Unticked in the Windows setup, and the separate package hello-desktop-examples on Linux (not for the AppImage).
         .Feature("Examples", "Files to try the app with.", f => f.Directory("examples", "examples"), installedByDefault: false)
         .FileAssociation(".hello", "Hello document")
         .Windows(w => w.WithUpgradeCode("c1f0a4c7-52be-4d0b-9a55-3f7f5d1b6e21")) // never change this
-        .Linux(l => l.WithCategory("Utility"))));
+        .Linux(l => l
+            .WithCategory("Utility")
+            .WithAppId("com.contoso.HelloDesktop")))); // for the Flatpak; never change this either

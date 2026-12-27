@@ -6,13 +6,14 @@
       WixSharp      WixSharp v2 on .NET Framework 4.8 (default, all features)
       WixSharpCore  WixSharp.Core on .NET 10 (preview: no install events, no modern UI yet)
       Nfpm          nFPM: Linux .deb and .rpm packages, on Windows or Linux
+      PupNet        PupNet Deploy: AppImage and Flatpak, on Linux only
     At most one of the WixSharp engines. It decides the target framework, because the installer program runs inside its process.
   -->
   <PropertyGroup>
     <InstallKitEngine Condition="'$(InstallKitEngine)' == ''">WixSharp</InstallKitEngine>
     <_InstallKitEngines>;$(InstallKitEngine.Replace(' ', ''));</_InstallKitEngines>
     <_InstallKitWindows Condition="$(_InstallKitEngines.Contains(';WixSharp;')) or $(_InstallKitEngines.Contains(';WixSharpCore;'))">true</_InstallKitWindows>
-    <_InstallKitLinux Condition="$(_InstallKitEngines.Contains(';Nfpm;'))">true</_InstallKitLinux>
+    <_InstallKitLinux Condition="$(_InstallKitEngines.Contains(';Nfpm;')) or $(_InstallKitEngines.Contains(';PupNet;'))">true</_InstallKitLinux>
     <TargetFramework Condition="'$(TargetFramework)' == '' and $(_InstallKitEngines.Contains(';WixSharp;'))">net48</TargetFramework>
     <TargetFramework Condition="'$(TargetFramework)' == '' and $(_InstallKitEngines.Contains(';WixSharpCore;'))">net10.0-windows</TargetFramework>
     <TargetFramework Condition="'$(TargetFramework)' == ''">net10.0</TargetFramework>
@@ -76,9 +77,16 @@
     <PackageReference Include="InstallKit.Nfpm" Version="$(InstallKitSdkVersion)" Condition="'$(InstallKitUseProjectReferences)' != 'true'" />
   </ItemGroup>
 
+  <ItemGroup Condition="$(_InstallKitEngines.Contains(';PupNet;'))">
+    <AssemblyAttribute Include="InstallKit.InstallerEngineAttribute">
+      <_Parameter1>InstallKit.PupNet.PupNetEngine, InstallKit.PupNet</_Parameter1>
+    </AssemblyAttribute>
+    <PackageReference Include="InstallKit.PupNet" Version="$(InstallKitSdkVersion)" Condition="'$(InstallKitUseProjectReferences)' != 'true'" />
+  </ItemGroup>
+
   <Target Name="_InstallKitCheckEngine" BeforeTargets="CoreCompile">
-    <Error Code="IK005" Condition="!$([System.Text.RegularExpressions.Regex]::IsMatch('$(_InstallKitEngines)', '^;+((WixSharp|WixSharpCore|Nfpm);+)+$'))"
-           Text="Unknown InstallKitEngine '$(InstallKitEngine)'. Use WixSharp, WixSharpCore, Nfpm, or a list such as WixSharp;Nfpm." />
+    <Error Code="IK005" Condition="!$([System.Text.RegularExpressions.Regex]::IsMatch('$(_InstallKitEngines)', '^;+((WixSharp|WixSharpCore|Nfpm|PupNet);+)+$'))"
+           Text="Unknown InstallKitEngine '$(InstallKitEngine)'. Use WixSharp, WixSharpCore, Nfpm, PupNet, or a list such as WixSharp;Nfpm." />
     <Error Code="IK006" Condition="$(_InstallKitEngines.Contains(';WixSharp;')) and $(_InstallKitEngines.Contains(';WixSharpCore;'))"
            Text="InstallKitEngine '$(InstallKitEngine)' lists both WixSharp engines. They build the same MSIs, so choose one." />
   </Target>
@@ -275,6 +283,49 @@
 
   <Target Name="InstallKitRestoreTools" Condition="'$(InstallKitRestoreTools)' == 'true' and '$(_InstallKitWindows)' == 'true'" DependsOnTargets="InstallKitResolveWix;_InstallKitRestoreToolsOnce" />
 
+  <!--
+    What the PupNet engine needs. PupNet comes from the tool manifest when it is pinned there. appimagetool and the AppImage runtime
+    are downloaded once per user, unless InstallKitAppImageToolDir names a folder that has both files.
+    To update: change the versions and the hashes.
+  -->
+  <PropertyGroup Condition="$(_InstallKitEngines.Contains(';PupNet;'))">
+    <_InstallKitCache>$(XDG_CACHE_HOME)</_InstallKitCache>
+    <_InstallKitCache Condition="'$(_InstallKitCache)' == ''">$(HOME)/.cache</_InstallKitCache>
+    <_InstallKitAppImageToolDir>$(InstallKitAppImageToolDir)</_InstallKitAppImageToolDir>
+    <_InstallKitAppImageToolDir Condition="'$(_InstallKitAppImageToolDir)' == ''">$(_InstallKitCache)/installkit/appimagetool-1.9.1-20251108</_InstallKitAppImageToolDir>
+    <_InstallKitAppImageToolDir>$([System.IO.Path]::GetFullPath('$(_InstallKitAppImageToolDir)', '$(MSBuildProjectDirectory)'))</_InstallKitAppImageToolDir>
+  </PropertyGroup>
+  <ItemGroup Condition="$(_InstallKitEngines.Contains(';PupNet;')) and '$(InstallKitAppImageToolDir)' == ''">
+    <_InstallKitAppImageFile Include="appimagetool-x86_64.AppImage" Url="https://github.com/AppImage/appimagetool/releases/download/1.9.1/appimagetool-x86_64.AppImage"
+                             Hash="ed4ce84f0d9caff66f50bcca6ff6f35aae54ce8135408b3fa33abfc3cb384eb0" />
+    <_InstallKitAppImageFile Include="runtime-x86_64" Url="https://github.com/AppImage/type2-runtime/releases/download/20251108/runtime-x86_64"
+                             Hash="2fca8b443c92510f1483a883f60061ad09b46b978b2631c807cd873a47ec260d" />
+  </ItemGroup>
+
+  <Target Name="_InstallKitCheckPupNet" Condition="$(_InstallKitEngines.Contains(';PupNet;'))">
+    <Error Code="IK007" Condition="!$([MSBuild]::IsOSPlatform('Linux'))"
+           Text="PupNet builds AppImages and Flatpaks on Linux only. List it only there, for example &lt;InstallKitEngine Condition=&quot;'%24(OS)' != 'Windows_NT'&quot;&gt;PupNet&lt;/InstallKitEngine&gt;, and build the project once on each system." />
+  </Target>
+
+  <Target Name="_InstallKitGetPupNet" DependsOnTargets="_InstallKitCheckPupNet" Condition="$(_InstallKitEngines.Contains(';PupNet;'))">
+    <InstallKitReadToolVersion ManifestPath="$(_InstallKitToolManifest)" ToolName="kuiperzone.pupnet"
+                               Condition="'$(_InstallKitToolManifest)' != '' and Exists('$(_InstallKitToolManifest)')">
+      <Output TaskParameter="ToolVersion" PropertyName="_InstallKitPupNetVersion" />
+    </InstallKitReadToolVersion>
+    <CallTarget Targets="_InstallKitRestoreToolsOnce" Condition="'$(_InstallKitPupNetVersion)' != '' and '$(InstallKitRestoreTools)' == 'true'" />
+
+    <!-- Downloaded to obj and checked first, so a broken download never gets into the folder that builds share. -->
+    <ItemGroup>
+      <_InstallKitAppImageMissing Include="@(_InstallKitAppImageFile)" Condition="!Exists('$(_InstallKitAppImageToolDir)/%(Identity)')" />
+    </ItemGroup>
+    <DownloadFile SourceUrl="%(_InstallKitAppImageMissing.Url)" DestinationFolder="$(InstallKitIntermediateDir)appimagetool" Retries="3"
+                  Condition="'@(_InstallKitAppImageMissing)' != ''" />
+    <VerifyFileHash File="$(InstallKitIntermediateDir)appimagetool/%(_InstallKitAppImageMissing.Identity)" Algorithm="SHA256" Hash="%(_InstallKitAppImageMissing.Hash)"
+                    Condition="'@(_InstallKitAppImageMissing)' != ''" />
+    <Exec Command="mkdir -p &quot;$(_InstallKitAppImageToolDir)&quot; &amp;&amp; chmod +x &quot;%(_InstallKitAppImageMissing.Identity)&quot; &amp;&amp; mv -f &quot;%(_InstallKitAppImageMissing.Identity)&quot; &quot;$(_InstallKitAppImageToolDir)/&quot;"
+          WorkingDirectory="$(InstallKitIntermediateDir)appimagetool" Condition="'@(_InstallKitAppImageMissing)' != ''" />
+  </Target>
+
   <!-- Fails early, before payloads are published, when the version cannot be an MSI version (major, minor up to 255, build up to 65535). -->
   <Target Name="_InstallKitCheckVersion" Condition="'$(_InstallKitWindows)' == 'true'">
     <PropertyGroup>
@@ -336,10 +387,10 @@
   <Target Name="InstallKitBuild"
           AfterTargets="Build"
           Condition="'$(InstallKitBuildOnBuild)' == 'true' and '$(DesignTimeBuild)' != 'true'"
-          DependsOnTargets="_InstallKitCheckVersion;InstallKitRestoreTools;InstallKitPublishPayloads">
+          DependsOnTargets="_InstallKitCheckPupNet;_InstallKitCheckVersion;InstallKitRestoreTools;_InstallKitGetPupNet;InstallKitPublishPayloads">
 
     <Error Code="IK003" Condition="'$(_InstallKitWindows)' == 'true' and '$(OS)' != 'Windows_NT'"
-           Text="Building MSIs needs Windows (WiX and the WixSharp engine run on .NET Framework). Build on a Windows machine or agent, or do not enable InstallKitBuildOnBuild on this machine. To build only the Linux packages here, pass -p:InstallKitEngine=Nfpm." />
+           Text="Building MSIs needs Windows (WiX and the WixSharp engine run on .NET Framework). Build on a Windows machine or agent, or do not enable InstallKitBuildOnBuild on this machine. To build only the Linux packages here, pass -p:InstallKitEngine=Nfpm (.deb and .rpm) or PupNet (AppImage and Flatpak)." />
 
     <Error Code="IK004"
            Condition="'$(_InstallKitWixMajor)' != '' and $(_InstallKitWixMajor) &gt;= 7 and '$(InstallKitAcceptWixEula)' == ''"
@@ -361,6 +412,8 @@
       <_InstallKitEnv Include="INSTALLKIT_WIX_VERSION=$(InstallKitWixVersion)" />
       <_InstallKitEnv Include="INSTALLKIT_EMIT_SOURCE=$(InstallKitEmitSource)" />
       <_InstallKitEnv Include="INSTALLKIT_SIGN_COMMAND=$(InstallKitSignCommand)" Condition="'$(InstallKitSignCommand)' != ''" />
+      <_InstallKitEnv Include="INSTALLKIT_APPIMAGETOOL_DIR=$(_InstallKitAppImageToolDir)" Condition="'$(_InstallKitAppImageToolDir)' != ''" />
+      <_InstallKitEnv Include="INSTALLKIT_PUPNET_TOOL_ROOT=$(_InstallKitToolRoot)" Condition="'$(_InstallKitPupNetVersion)' != ''" />
       <_InstallKitEnv Include="INSTALLKIT_WIX_ACCEPT_EULA=$(InstallKitAcceptWixEula)" Condition="'$(InstallKitAcceptWixEula)' != ''" />
     </ItemGroup>
 

@@ -38,6 +38,18 @@ namespace InstallKit
         /// <summary>Whether the app gets an application menu entry. Default <c>true</c>.</summary>
         public bool MenuShortcut { get; set; } = true;
 
+        /// <summary>
+        /// Identifies the app to Flatpak, for example <c>com.contoso.MyApp</c>. Never change it: Flatpak would see another app.
+        /// Without one, no Flatpak is built unless <see cref="Formats"/> asks for it.
+        /// </summary>
+        public string? AppId { get; set; }
+
+        /// <summary>What a Flatpak may use besides the display and the graphics card, for example <c>--share=network</c>.</summary>
+        public IList<string> FlatpakPermissions { get; set; } = new List<string>();
+
+        /// <summary>Version of the Freedesktop runtime a Flatpak runs on.</summary>
+        public string FlatpakRuntimeVersion { get; set; } = "26.08";
+
         /// <summary>The formats to build. Empty means every format the project's Linux engines build.</summary>
         public IList<LinuxFormat> Formats { get; set; } = new List<LinuxFormat>();
 
@@ -57,15 +69,21 @@ namespace InstallKit
         public IList<LinuxCommand> Commands { get; set; } = new List<LinuxCommand>();
 
         LinuxPackageDefinition? mainPackage;
-        IReadOnlyList<string> suggestedPackages = new string[0];
+        IReadOnlyList<LinuxPackageDefinition> featurePackages = new LinuxPackageDefinition[0];
 
         /// <summary>For the package of an optional feature: the package it belongs to and installs its files into. Otherwise <c>null</c>.</summary>
         public LinuxPackageDefinition? MainPackage => mainPackage;
 
         /// <summary>Names of the feature packages to suggest to users of this one.</summary>
-        public IReadOnlyList<string> SuggestedPackages => suggestedPackages;
+        public IReadOnlyList<string> SuggestedPackages => featurePackages.Select(p => p.ResolvedPackageName).ToList();
+
+        /// <summary>The packages of the features that are not part of this one.</summary>
+        internal IReadOnlyList<LinuxPackageDefinition> FeaturePackages => featurePackages;
 
         public string ResolvedPackageName => string.IsNullOrWhiteSpace(PackageName) ? PackageNameOf(Name) : PackageName!;
+
+        /// <summary>Whether the format brings everything the app needs, so it can't depend on packages of the distribution.</summary>
+        internal static bool IsSelfContained(LinuxFormat format) => format == LinuxFormat.AppImage || format == LinuxFormat.Flatpak;
 
         internal static string PackageNameOf(string name) => Regex.Replace(name.ToLowerInvariant(), "[^a-z0-9]+", "-").Trim('-');
 
@@ -100,7 +118,7 @@ namespace InstallKit
                 var files = new HashSet<string>(package.Payloads.SelectMany(p => InstallerValidator.LinuxFiles(p, context)).Select(f => f.Key), StringComparer.Ordinal);
                 package.Commands = Commands.Where(c => files.Contains(c.Executable)).ToList();
             }
-            main.suggestedPackages = packages.Skip(1).Select(p => p.ResolvedPackageName).ToList();
+            main.featurePackages = packages.Skip(1).ToList();
             return packages;
         }
 
@@ -150,6 +168,16 @@ namespace InstallKit
         public LinuxPackageBuilder WithDependency(LinuxFormat format, string packageName)
         {
             MsiBuilder.ListOf(Dependencies, WithDependencies).Add(new LinuxDependency(format, packageName));
+            return this;
+        }
+
+        /// <summary>
+        /// Lets the Flatpak use something outside its sandbox. Without permissions it can only show windows.
+        /// </summary>
+        /// <param name="permission">As in <c>flatpak build-finish</c>, for example <c>--share=network</c> or <c>--filesystem=home</c>.</param>
+        public LinuxPackageBuilder WithFlatpakPermission(string permission)
+        {
+            MsiBuilder.ListOf(FlatpakPermissions, WithFlatpakPermissions).Add(permission);
             return this;
         }
 

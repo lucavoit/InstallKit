@@ -57,6 +57,7 @@ public class GeneratorTests
             .Where(a => !a.IsDynamic && !string.IsNullOrEmpty(a.Location))
             .Select(a => a.Location)
             .Append(typeof(InstallEvent).Assembly.Location)
+            .Append(typeof(MsiBuilder).BaseType!.Assembly.Location) // only loaded once another test has used a builder
             .Append(Path.Combine(runtimeDir, "netstandard.dll"))
             .Append(Path.Combine(runtimeDir, "System.Runtime.dll"))
             .Distinct(StringComparer.OrdinalIgnoreCase)

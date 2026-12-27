@@ -51,6 +51,9 @@ jobs:
       - name: Linux engine tests
         run: dotnet test tests/InstallKit.Nfpm.Tests -c Release
 
+      - name: PupNet engine tests
+        run: dotnet test tests/InstallKit.PupNet.Tests -c Release
+
       - name: Pack SDK, engines and templates
         run: dotnet pack InstallKit.slnx -c Release -p:InstallKitBuildOnBuild=true -p:InstallKitVersion=0.1.${{ github.run_number }}
 
@@ -160,9 +163,41 @@ jobs:
         shell: bash
         run: qa/linux/check-package.sh desktop ${{ matrix.package }}
 
-  # The Linux engine needs no Windows: an installer project outside this repository, built from the packed packages.
+  # The same project built on Linux, where the PupNet engine adds an AppImage and a Flatpak. Starts the app from both.
+  desktop-single-file:
+    name: Desktop sample (Nfpm;PupNet)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.x
+
+      - name: Install flatpak and the test tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y flatpak flatpak-builder fuse3 xvfb x11-utils desktop-file-utils
+          # Ubuntu lets only programs with an AppArmor profile make the sandboxes that flatpak-builder needs.
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+          flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
+          flatpak install --user -y --noninteractive flathub org.freedesktop.Platform//26.08 org.freedesktop.Sdk//26.08
+
+      - name: Build every package
+        run: dotnet build samples/HelloDesktop.Installer -c Release -p:InstallKitBuildOnBuild=true -p:InstallKitVersion=1.0.${{ github.run_number }} "-p:InstallKitOutputDir=${{ runner.temp }}/desktop/"
+
+      - name: Start the app from the AppImage and the Flatpak
+        run: dbus-run-session -- qa/linux/check-single-file.sh "${{ runner.temp }}/desktop"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: desktop-single-file
+          path: ${{ runner.temp }}/desktop
+
+  # The Linux engines need no Windows: an installer project outside this repository, built from the packed packages.
   consumer-linux:
-    name: Consumer (Nfpm on Linux)
+    name: Consumer (Nfpm;PupNet on Linux)
     needs: test
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -179,7 +214,9 @@ jobs:
           path: ${{ runner.temp }}/packages
 
       - name: Linux engine tests
-        run: dotnet test tests/InstallKit.Nfpm.Tests -c Release
+        run: |
+          dotnet test tests/InstallKit.Nfpm.Tests -c Release
+          dotnet test tests/InstallKit.PupNet.Tests -c Release
 
       - name: Build the consumer packages
         run: qa/linux/build-consumer.sh "${{ runner.temp }}/packages" "${{ runner.temp }}/consumer"
