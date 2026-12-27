@@ -17,12 +17,13 @@ Build Windows installers (MSI and setup `.exe` bundles) with plain C# and `dotne
 - **Install-time code in C#:** run static methods during install or uninstall, with no WixSharp types in your code.
 - **CI included:** Azure DevOps templates that build, sign, smoke-test (install and uninstall) and publish.
 - **Linux too:** list the nFPM engine next to WixSharp and the same app definition also builds a `.deb` and an `.rpm`. On a Linux machine, the PupNet engine adds an AppImage and a Flatpak. See [Windows and Linux from one project](docs/linux.md).
+- **macOS too:** on a Mac, the PkgBuild engine makes a `.pkg` from the same definition, signed and notarized with your own Apple certificates. See [macOS installers](docs/macos.md).
 - **Two Windows engines:** WixSharp on .NET Framework 4.8, or a WixSharp.Core preview on .NET 10, with the same installer code.
 
 
 ## Requirements
 
-- **Build machine:** Windows and the .NET SDK (Linux works too for Linux packages only). WiX is restored as a pinned local tool.
+- **Build machine:** Windows and the .NET SDK (Linux packages also build on Linux, and macOS installers need a Mac). WiX is restored as a pinned local tool.
 - **Target machine:** usually nothing beyond Windows. See [What target machines need](docs/target-machines.md).
 
 ## Example
@@ -65,7 +66,7 @@ Full documentation lives in [`docs/`](docs/README.md):
 - **Start here:** [Getting started](docs/getting-started.md) · [Builders](docs/builders.md) · [Using your own build output](docs/own-build-output.md) · [How it works](docs/how-it-works.md)
 - **Describe the installer:** [Custom actions](docs/custom-actions.md) · [Registry](docs/registry.md) · [Environment variables and PATH](docs/environment-variables.md) · [File associations and URL protocols](docs/file-associations.md) · [Firewall rules](docs/firewall-rules.md) · [Values in XML config files](docs/xml-values.md) · [Closing running programs](docs/closing-programs.md) · [Optional features](docs/optional-features.md) · [Folder permissions](docs/folder-permissions.md) · [Asking for values](docs/prompted-values.md) · [UI and branding](docs/ui-and-branding.md) · [Bundles](docs/bundles.md) · [Prerequisites](docs/prerequisites.md) · [Signing](docs/signing.md) · [Versions side by side](docs/side-by-side.md) · [Package platform](docs/platform.md) · [Requirements](docs/requirements.md)
 - **Tooling:** [Editor checks](docs/editor-checks.md) · [Command line tool](docs/command-line-tool.md)
-- **Ship it:** [Azure DevOps](docs/azure-devops.md) · [What target machines need](docs/target-machines.md) · [Engines](docs/engines.md) · [Windows and Linux from one project](docs/linux.md) · [WiX version and licence](docs/wix-licence.md)
+- **Ship it:** [Azure DevOps](docs/azure-devops.md) · [What target machines need](docs/target-machines.md) · [Engines](docs/engines.md) · [Windows and Linux from one project](docs/linux.md) · [macOS installers](docs/macos.md) · [WiX version and licence](docs/wix-licence.md)
 - **Project:** [Project layout](docs/project-layout.md) · [Contributing](docs/contributing.md) · [QA](docs/qa.md)
 
 AI coding agents: see the [InstallKit skill](skills/installkit/SKILL.md).

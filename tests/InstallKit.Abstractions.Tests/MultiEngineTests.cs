@@ -18,6 +18,11 @@ public class MultiEngineTests
         public string Name => name; public IReadOnlyCollection<LinuxFormat> Formats => formats;
         public string BuildPackage(LinuxPackageDefinition p, LinuxFormat f, InstallerContext c) => Touch(c, $"{p.ResolvedPackageName}.{p.MainExecutable}.{name}.{f}");
     }
+    sealed class Mac : IMacEngine
+    {
+        public string Name => "mac";
+        public string BuildPackage(MacPackageDefinition p, MacArchitecture a, InstallerContext c) => Touch(c, $"{p.AppId}.{p.MainExecutable}.{a}");
+    }
     static InstallerPlan Plan(bool contact = true)
     {
         var dir = Directory.CreateTempSubdirectory().FullName;
@@ -26,10 +31,11 @@ public class MultiEngineTests
         var png = new byte[24]; new byte[] { 0x89, (byte)'P', (byte)'N', (byte)'G' }.CopyTo(png, 0); png[18] = 1; png[22] = 1; // 256x256
         var icon = Path.Combine(dir, "icon.png"); File.WriteAllBytes(icon, png);
         var plan = new InstallerPlan(new InstallerContext(new Version(1, 2, 3), Path.Combine(dir, "out"), Path.Combine(dir, "obj"), "Release",
-            new Dictionary<string, string> { ["MyApp"] = dir, ["MyApp@linux-x64"] = dir }));
+            new Dictionary<string, string> { ["MyApp"] = dir, ["MyApp@linux-x64"] = dir, ["MyApp@osx-arm64"] = dir }));
         plan.App(AppBuilder.Create("My App")
             .WithPublisher("Contoso", contact ? "support@contoso.com" : null)
             .WithMainExecutable("MyApp")
+            .WithAppId("com.contoso.MyApp")
             .WithIcon(icon)
             .Content(c => c.Payload("MyApp"))
             .FileAssociation(".foo", "Foo document")
@@ -46,6 +52,20 @@ public class MultiEngineTests
     [Fact] public void Two_engines() => Assert.Equal(new[] { "MyApp.msi", "my-app.MyApp.nfpm.Deb", "my-app.MyApp.nfpm.Rpm" }, Build(new Wix(), Nfpm));
     [Fact] public void Three_engines_build_each_format_once() =>
         Assert.Equal(new[] { "MyApp.msi", "my-app.MyApp.nfpm.Deb", "my-app.MyApp.nfpm.Rpm", "my-app.MyApp.pupnet.AppImage" }, Build(new Wix(), Nfpm, PupNet));
+
+    [Fact] public void A_mac_engine() => Assert.Equal(new[] { "com.contoso.MyApp.MyApp.Arm64" }, Build(new Mac()));
+    [Fact] public void The_app_id_is_shared_and_can_be_overridden()
+    {
+        var plan = Plan(); InstallerHost.Build(plan, Nfpm, new Mac());
+        Assert.Equal("com.contoso.MyApp", plan.LinuxPackages.Single().AppId); Assert.Equal("com.contoso.MyApp", plan.MacPackages.Single().AppId);
+        var app = new InstallerPlan(plan.Context).App(AppBuilder.Create("My App").WithAppId("a.b").Mac(m => m.WithAppId("c.d")));
+        Assert.Equal("a.b", app.Linux.AppId); Assert.Equal("c.d", app.Mac.AppId);
+    }
+    [Fact] public void A_mac_installer_without_an_engine_is_an_error()
+    {
+        var plan = Plan(); plan.Mac(MacPackageBuilder.Create("Other"));
+        Assert.Contains("IK401", Assert.Throws<InstallerValidationException>(() => InstallerHost.Build(plan, Nfpm)).Message);
+    }
 
     [Fact] public void Shared_settings_reach_both_platforms()
     {

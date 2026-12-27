@@ -21,20 +21,29 @@ sealed class App : Application
     {
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
-            // Opened through the .hello file association, the file is the first argument.
+            // Opened through the .hello file association, the file is the first argument on Windows and Linux.
             var file = desktop.Args?.FirstOrDefault();
+            var text = new TextBlock
+            {
+                Text = file is null ? "Hello from one installer project." : $"Opened {file}",
+                HorizontalAlignment = HorizontalAlignment.Center,
+                VerticalAlignment = VerticalAlignment.Center,
+            };
             desktop.MainWindow = new Window
             {
                 Title = "Hello Desktop",
                 Width = 480,
                 Height = 240,
-                Content = new TextBlock
-                {
-                    Text = file is null ? "Hello from one installer project." : $"Opened {file}",
-                    HorizontalAlignment = HorizontalAlignment.Center,
-                    VerticalAlignment = VerticalAlignment.Center,
-                },
+                Content = text,
             };
+
+            // macOS tells the running app instead.
+            if (TryGetFeature(typeof(IActivatableLifetime)) is IActivatableLifetime lifetime)
+                lifetime.Activated += (_, e) =>
+                {
+                    if (e is FileActivatedEventArgs { Files: [var opened, ..] })
+                        text.Text = $"Opened {opened.Name}";
+                };
         }
 
         base.OnFrameworkInitializationCompleted();

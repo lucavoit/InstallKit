@@ -2,7 +2,7 @@
 
 ← [What target machines need](target-machines.md) · [Docs index](README.md) · [Windows and Linux from one project](linux.md) →
 
-MSIs and bundles are built by **one** of two WixSharp engines, chosen with a single property. Your installer code stays the same either way. Two more engines build Linux packages: `Nfpm` (`.deb` and `.rpm`) can be listed next to either, as in `WixSharp;Nfpm`, and `PupNet` (AppImage and Flatpak) runs on Linux. See [Windows and Linux from one project](linux.md).
+MSIs and bundles are built by **one** of two WixSharp engines, chosen with a single property. Your installer code stays the same either way. Two more engines build Linux packages: `Nfpm` (`.deb` and `.rpm`) can be listed next to either, as in `WixSharp;Nfpm`, and `PupNet` (AppImage and Flatpak) runs on Linux. See [Windows and Linux from one project](linux.md). `PkgBuild` builds [macOS installers](macos.md) on a Mac.
 
 ```xml
 <PropertyGroup>
@@ -27,7 +27,7 @@ MSIs and bundles are built by **one** of two WixSharp engines, chosen with a sin
 - **Same names:** both use the same namespace and type names, so `using InstallKit.WixSharp;` and `ConfigureWixSharp` work with either. WixSharp.Core mirrors WixSharp's API, so most raw WixSharp code carries over too.
 - **Adapting your installer code:** the SDK defines `INSTALLKIT_ENGINE_WIXSHARP` or `INSTALLKIT_ENGINE_WIXSHARPCORE`. The sample uses this to register its install event only on the .NET Framework engine.
 
-**Writing an engine:** implement `IWindowsEngine` for MSIs and bundles, `ILinuxEngine` for Linux packages, or both, and pass it to `InstallerHost.Run(args, plan => ..., new MyEngine())`. Each Linux format goes to the first engine that lists it in `Formats`.
+**Writing an engine:** implement `IWindowsEngine` for MSIs and bundles, `ILinuxEngine` for Linux packages, `IMacEngine` for macOS installers, or several, and pass it to `InstallerHost.Run(args, plan => ..., new MyEngine())`. Each Linux format goes to the first engine that lists it in `Formats`.
 
 **Core engine notes:**
 - **Native compilation:** WixSharp.Core compiles the installer assembly's custom actions to a native DLL with NativeAOT. That needs the C++ build tools ("Desktop development with C++") on the build machine, which Microsoft-hosted Windows agents have. It also adds roughly 10–60 seconds per build.

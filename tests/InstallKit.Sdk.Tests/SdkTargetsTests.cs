@@ -1,6 +1,7 @@
 using System;
 using System.Diagnostics;
 using System.IO;
+using System.Linq;
 using System.Text.RegularExpressions;
 using Xunit;
 
@@ -165,6 +166,7 @@ public class SdkTargetsTests : IDisposable
     [InlineData("WixSharpCore%3B Nfpm", true)]
     [InlineData("Nfpm", true)]
     [InlineData("Nfpm%3BPupNet", true)]
+    [InlineData("PkgBuild", true)]
     [InlineData("WixSharp%3BWixSharpCore", false)]
     [InlineData("WixSharp%3BNfmp", false)]
     public void Engines_can_be_listed(string engines, bool valid)
@@ -181,6 +183,44 @@ public class SdkTargetsTests : IDisposable
 
         Assert.True((exit == 0) == OperatingSystem.IsLinux(), output);
         Assert.Equal(!OperatingSystem.IsLinux(), output.Contains("IK007"));
+    }
+
+    [Theory]
+    [InlineData("osx-arm64", true)]
+    [InlineData("osx-x64%3B osx-arm64", true)]
+    [InlineData("osx-arm", false)]
+    public void PkgBuild_needs_macos_and_known_runtimes(string runtimes, bool valid)
+    {
+        var (exit, output) = Msbuild(Project("pkgbuild"), "-t:_InstallKitCheckMac", "-p:InstallKitEngine=PkgBuild", $"-p:InstallKitMacRuntimes={runtimes}");
+
+        Assert.Equal(!OperatingSystem.IsMacOS(), output.Contains("IK008"));
+        Assert.Equal(valid && OperatingSystem.IsMacOS(), exit == 0);
+        if (OperatingSystem.IsMacOS())
+            Assert.Equal(!valid, output.Contains("IK009"));
+    }
+
+    [Theory]
+    [InlineData("Nfpm", "linux-x64")]
+    [InlineData("PkgBuild", "osx-arm64 osx-x64")]
+    [InlineData("Nfpm%3BPkgBuild", "linux-x64 osx-arm64 osx-x64")]
+    public void A_payload_is_published_for_each_runtime(string engines, string runtimes)
+    {
+        var project = Project("payloads");
+        File.WriteAllText(Path.Combine(Path.GetDirectoryName(project)!, "x.csproj"), """
+            <Project>
+              <Target Name="Restore" />
+              <Target Name="Publish"><WriteLinesToFile File="$(PublishDir)rid.txt" Lines="$(RuntimeIdentifier) $(SelfContained)" /></Target>
+            </Project>
+            """);
+
+        var (exit, output) = Msbuild(project, "-t:InstallKitPublishPayloads", $"-p:InstallKitEngine={engines}");
+        Assert.True(exit == 0, output);
+
+        var manifest = Directory.GetFiles(Path.GetDirectoryName(project)!, "payloads.txt", SearchOption.AllDirectories);
+        var entries = File.ReadAllLines(Assert.Single(manifest)).Select(l => l.Split('=')).ToDictionary(p => p[0], p => p[1]);
+        Assert.Equal(runtimes.Split(' ').Select(r => "x@" + r), entries.Keys);
+        foreach (var entry in entries)
+            Assert.Equal(entry.Key.Substring(2) + " true", File.ReadAllText(Path.Combine(entry.Value.Replace('\\', '/'), "rid.txt")).Trim());
     }
 
     [Fact]

@@ -27,9 +27,11 @@
   </ItemGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="InstallKit.Abstractions.Tests" />
-    <!-- The Linux engines share LinuxPackageFiles. -->
+    <!-- The Linux and macOS engines share LinuxPackageFiles, PngIcon and ToolProcess. -->
     <InternalsVisibleTo Include="InstallKit.Nfpm" />
     <InternalsVisibleTo Include="InstallKit.PupNet" />
     <InternalsVisibleTo Include="InstallKit.PupNet.Tests" />
+    <InternalsVisibleTo Include="InstallKit.PkgBuild" />
+    <InternalsVisibleTo Include="InstallKit.PkgBuild.Tests" />
   </ItemGroup>
 </Project>

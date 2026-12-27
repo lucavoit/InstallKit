@@ -54,6 +54,9 @@ jobs:
       - name: PupNet engine tests
         run: dotnet test tests/InstallKit.PupNet.Tests -c Release
 
+      - name: macOS engine tests
+        run: dotnet test tests/InstallKit.PkgBuild.Tests -c Release
+
       - name: Pack SDK, engines and templates
         run: dotnet pack InstallKit.slnx -c Release -p:InstallKitBuildOnBuild=true -p:InstallKitVersion=0.1.${{ github.run_number }}
 
@@ -194,6 +197,56 @@ jobs:
         with:
           name: desktop-single-file
           path: ${{ runner.temp }}/desktop
+
+  # The same project built on a Mac. Installs the .pkg, opens a file with the app and adds the optional feature.
+  desktop-macos:
+    name: Desktop sample (PkgBuild)
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.x
+
+      - name: macOS engine tests
+        run: |
+          dotnet test tests/InstallKit.PkgBuild.Tests -c Release
+          dotnet test tests/InstallKit.Sdk.Tests -c Release --filter "PkgBuild|published_for_each_runtime"
+
+      - name: Build every package
+        run: dotnet build samples/HelloDesktop.Installer -c Release -p:InstallKitBuildOnBuild=true -p:InstallKitVersion=1.0.${{ github.run_number }} "-p:InstallKitOutputDir=${{ runner.temp }}/desktop/"
+
+      - name: Install, open a file and add the feature
+        run: qa/macos/check-package.sh "${{ runner.temp }}/desktop" "${{ runner.temp }}/desktop/screenshot"
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: desktop-macos
+          path: ${{ runner.temp }}/desktop
+
+  # Signs with certificates made for the test, in a project outside this repository.
+  consumer-macos:
+    name: Consumer (PkgBuild, signed)
+    needs: test
+    runs-on: macos-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.x
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: packages
+          path: ${{ runner.temp }}/packages
+
+      - name: Build, sign, install and run
+        run: qa/macos/build-consumer.sh "${{ runner.temp }}/packages" "${{ runner.temp }}/consumer"
 
   # The Linux engines need no Windows: an installer project outside this repository, built from the packed packages.
   consumer-linux:

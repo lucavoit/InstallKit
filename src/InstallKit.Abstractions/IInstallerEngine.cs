@@ -5,7 +5,7 @@ namespace InstallKit
 {
     /// <summary>
     /// A tool that turns the engine-neutral model into packages. An engine implements the interface of each platform it
-    /// builds for: <see cref="IWindowsEngine"/>, <see cref="ILinuxEngine"/> or both. A project can use several engines.
+    /// builds for: <see cref="IWindowsEngine"/>, <see cref="ILinuxEngine"/>, <see cref="IMacEngine"/> or several. A project can use several engines.
     /// </summary>
     public interface IInstallerEngine
     {
@@ -37,6 +37,13 @@ namespace InstallKit
 
         /// <summary>Builds the package in one format and returns the path of the file.</summary>
         string BuildPackage(LinuxPackageDefinition package, LinuxFormat format, InstallerContext context);
+    }
+
+    /// <summary>Builds macOS installers.</summary>
+    public interface IMacEngine : IInstallerEngine
+    {
+        /// <summary>Builds the installer for one architecture and returns the path of the file.</summary>
+        string BuildPackage(MacPackageDefinition package, MacArchitecture architecture, InstallerContext context);
     }
 
     /// <summary>

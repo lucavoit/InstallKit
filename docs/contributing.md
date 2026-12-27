@@ -10,6 +10,7 @@ dotnet test tests/InstallKit.WixSharp.Tests -c Release        # the native dialo
 dotnet test tests/InstallKit.WixSharp.Engine.Tests -c Release # the engine: the WiX source it writes for a model
 dotnet test tests/InstallKit.Nfpm.Tests -c Release            # the Linux engine: reads the .deb files it builds
 dotnet test tests/InstallKit.PupNet.Tests -c Release          # the AppImage and Flatpak engine, with a stand-in for PupNet
+dotnet test tests/InstallKit.PkgBuild.Tests -c Release        # the macOS engine: the files it writes
 dotnet test tests/InstallKit.Tool.Tests -c Release            # the installkit tool
 ```
 

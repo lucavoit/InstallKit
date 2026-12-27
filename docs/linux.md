@@ -1,6 +1,6 @@
 # Windows and Linux from one project
 
-← [Engines](engines.md) · [Docs index](README.md) · [WiX version and licence](wix-licence.md) →
+← [Engines](engines.md) · [Docs index](README.md) · [macOS installers](macos.md) →
 
 Describe the app once with `AppBuilder`. The engines in the project file decide what gets built from it:
 
@@ -46,7 +46,7 @@ On the command line a list needs `%3B` instead of `;`: `-p:InstallKitEngine=WixS
 - **Bundles:** `plan.App(...)` returns the MSI as `app.Msi`, to chain into a `plan.Bundle(...)`. Bundles need a Windows engine.
 - **Existing projects:** `plan.Msi(...)` works as before. `plan.Linux(LinuxPackageBuilder.Create(...))` adds a package that exists only on Linux.
 
-`samples/HelloDesktop.Installer` is a complete Avalonia example.
+The same definition also builds a `.pkg` on a Mac, see [macOS installers](macos.md). `samples/HelloDesktop.Installer` is a complete Avalonia example.
 
 ## What the `.deb` and `.rpm` contain
 
@@ -92,7 +92,7 @@ The `PupNet` engine builds them with [PupNet Deploy](https://github.com/kuiperzo
 
 ```xml
 <InstallKitEngine Condition="'$(OS)' == 'Windows_NT'">WixSharp;Nfpm</InstallKitEngine>
-<InstallKitEngine Condition="'$(OS)' != 'Windows_NT'">PupNet</InstallKitEngine>
+<InstallKitEngine Condition="$([MSBuild]::IsOSPlatform('Linux'))">PupNet</InstallKitEngine>
 ```
 
 **For the AppImage**, add PupNet to the repository's tool manifest, next to `wix`. The build restores it and downloads `appimagetool` once per user:
@@ -110,8 +110,8 @@ flatpak install --user flathub org.freedesktop.Platform//26.08 org.freedesktop.S
 ```
 
 ```csharp
+.WithAppId("com.contoso.MyApp")                  // never change it: Flatpak would see another app. macOS uses it too
 .Linux(l => l
-    .WithAppId("com.contoso.MyApp")              // never change it: Flatpak would see another app
     .WithFlatpakPermission("--share=network"))   // one call per permission
 ```
 
@@ -136,4 +136,4 @@ The engine runs [nFPM](https://nfpm.goreleaser.com/) (MIT licence). The `Install
 PupNet Deploy is under the AGPL-3.0. InstallKit doesn't contain it: you install it, and the engine runs it as a separate program. Without a tool manifest, the engine uses a global installation (`dotnet tool install -g KuiperZone.PupNet`) or the program in the environment variable `INSTALLKIT_PUPNET_PATH`. The generated config stays in `obj/.../installkit/pupnet/`.
 
 ---
-← [Engines](engines.md) · [Docs index](README.md) · [WiX version and licence](wix-licence.md) →
+← [Engines](engines.md) · [Docs index](README.md) · [macOS installers](macos.md) →

@@ -40,6 +40,7 @@ Technical documentation, one topic per page. Every page has previous/next links;
 - [What target machines need](target-machines.md): What must be on the machine that runs the installer.
 - [Engines](engines.md): WixSharp and WixSharp.Core engines.
 - [Windows and Linux from one project](linux.md): One app definition for an MSI, a `.deb` and an `.rpm`.
+- [macOS installers](macos.md): The same app definition as a `.pkg`, signed with your own Apple certificates.
 - [WiX version and licence](wix-licence.md): Pinned WiX version, OSMF and EULA.
 
 ## Project

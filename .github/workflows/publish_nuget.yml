@@ -66,11 +66,13 @@ jobs:
       - name: Engine tests
         run: dotnet test tests/InstallKit.WixSharp.Engine.Tests -c Release
 
-      - name: Linux engine tests
+      - name: Linux and macOS engine tests
         run: |
           dotnet test tests/InstallKit.Nfpm.Tests -c Release
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           dotnet test tests/InstallKit.PupNet.Tests -c Release
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          dotnet test tests/InstallKit.PkgBuild.Tests -c Release
 
       - name: Pack
         run: dotnet pack InstallKit.slnx -c Release -p:InstallKitVersion=${{ steps.version.outputs.version }}
@@ -80,7 +82,7 @@ jobs:
         shell: pwsh
         run: |
           $version = '${{ steps.version.outputs.version }}'
-          $expected = 'InstallKit.Abstractions', 'InstallKit.Nfpm', 'InstallKit.PupNet', 'InstallKit.Sdk', 'InstallKit.Templates', 'InstallKit.WixSharp', 'InstallKit.WixSharp.Core' |
+          $expected = 'InstallKit.Abstractions', 'InstallKit.Nfpm', 'InstallKit.PkgBuild', 'InstallKit.PupNet', 'InstallKit.Sdk', 'InstallKit.Templates', 'InstallKit.WixSharp', 'InstallKit.WixSharp.Core' |
               ForEach-Object { "$_.$version.nupkg" } | Sort-Object
           $actual = Get-ChildItem artifacts/packages -Filter *.nupkg | ForEach-Object Name | Sort-Object
           Write-Host ($actual -join "`n")
