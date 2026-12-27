@@ -23,7 +23,7 @@ resources:
       type: github
       name: lucavoit/InstallKit
       endpoint: github
-      ref: refs/tags/v1.0.0
+      ref: refs/tags/v2.0.0
 
 stages:
   - template: pipelines/stages/installer.yml@installkit

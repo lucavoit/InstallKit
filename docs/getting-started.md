@@ -5,13 +5,13 @@
 The packages are on [nuget.org](https://www.nuget.org/packages?q=InstallKit). Install the project template, with the same version for the SDK:
 
 ```bash
-dotnet new install InstallKit.Templates::1.0.0
+dotnet new install InstallKit.Templates::2.0.0
 ```
 
 ## Windows, Linux and macOS
 
 ```bash
-dotnet new installkit -n MyApp.Installer --sdkVersion 1.0.0 --crossPlatform --product "My App" --manufacturer Contoso \
+dotnet new installkit -n MyApp.Installer --sdkVersion 2.0.0 --crossPlatform --product "My App" --manufacturer Contoso \
   --appId com.contoso.MyApp --email support@contoso.com --payload ../MyApp/MyApp.csproj
 # once per repository: pin the tools for the MSI, and for the AppImage and Flatpak
 dotnet new tool-manifest
@@ -36,7 +36,7 @@ To do that on every release, start from the [example GitHub Actions workflow](..
 ## Windows only
 
 ```bash
-dotnet new installkit -n MyApp.Installer --sdkVersion 1.0.0 --product "My App" --manufacturer Contoso --payload ../MyApp/MyApp.csproj --bundle
+dotnet new installkit -n MyApp.Installer --sdkVersion 2.0.0 --product "My App" --manufacturer Contoso --payload ../MyApp/MyApp.csproj --bundle
 # add --engine WixSharpCore for the .NET 10 preview engine
 dotnet new tool-manifest
 dotnet tool install wix --version 6.0.2

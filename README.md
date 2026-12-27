@@ -14,7 +14,7 @@ Build installers for Windows, Linux and macOS with plain C# and `dotnet build`. 
 | **Linux:** AppImage and Flatpak | `PupNet` | Linux |
 | **macOS:** `.pkg` for Apple Silicon and Intel | `PkgBuild` | macOS |
 
-> **Version 1.0.** Feedback and issues are welcome.
+> **Version 2.0** adds Linux and macOS. Feedback and issues are welcome.
 
 ## Why InstallKit
 
@@ -56,7 +56,7 @@ return InstallerHost.Run(args, plan =>
 ```
 
 ```xml
-<Project Sdk="InstallKit.Sdk/1.0.0">
+<Project Sdk="InstallKit.Sdk/2.0.0">
   <PropertyGroup>
     <InstallKitEngine Condition="'$(OS)' == 'Windows_NT'">WixSharp;Nfpm</InstallKitEngine>
     <InstallKitEngine Condition="$([MSBuild]::IsOSPlatform('Linux'))">PupNet</InstallKitEngine>
