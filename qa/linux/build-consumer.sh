@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Builds a .deb and .rpm the way a user on Linux would: a project outside this repository that uses only the packed
+# Builds a .deb, .rpm and AppImage the way a user on Linux would: a project outside this repository that uses only the packed
 # NuGet packages. The Linux counterpart of qa/consumer/Build-Consumer.ps1.
 #
 #   qa/linux/build-consumer.sh artifacts/packages /tmp/consumer
@@ -31,7 +31,7 @@ XML
 echo 'System.Console.WriteLine("Hello from the package.");' > "$work/App/Program.cs"
 cat > "$work/App.Installer/App.Installer.csproj" <<XML
 <Project Sdk="InstallKit.Sdk/$version">
-  <PropertyGroup><InstallKitEngine>Nfpm</InstallKitEngine></PropertyGroup>
+  <PropertyGroup><InstallKitEngine>Nfpm;PupNet</InstallKitEngine></PropertyGroup>
   <ItemGroup><InstallerPayload Include="../App/App.csproj" /></ItemGroup>
 </Project>
 XML
@@ -46,6 +46,8 @@ return InstallerHost.Run(args, plan => plan.App(AppBuilder.Create("Consumer Demo
 CS
 
 cd "$work"
+dotnet new tool-manifest
+dotnet tool install KuiperZone.PupNet --version 1.10.0
 dotnet build App.Installer -c Release -p:Version=1.2.3 -p:InstallKitBuildOnBuild=true
 out=App.Installer/bin/installer/Release
 test -f "$out/consumer-demo-1.2.3-1.x86_64.rpm"
@@ -53,4 +55,6 @@ sudo=$([ "$(id -u)" = 0 ] || echo sudo)
 $sudo apt-get install -y "./$out/consumer-demo_1.2.3_amd64.deb"
 [ "$(consumer-demo)" = "Hello from the package." ]
 $sudo apt-get remove -y consumer-demo
+[ "$(APPIMAGE_EXTRACT_AND_RUN=1 "$out/consumer-demo-1.2.3-x86_64.AppImage")" = "Hello from the package." ]
+[ ! -e "$out"/*.flatpak ] # needs an app ID
 echo "OK"

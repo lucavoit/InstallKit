@@ -10,9 +10,39 @@
     <NoWarn>$(NoWarn);NU5128</NoWarn>
     <Description>dotnet new templates for InstallKit installer projects.</Description>
     <EnableDefaultItems>false</EnableDefaultItems>
+    <_TemplateConfig>content/installer/.template.config/template.json</_TemplateConfig>
     <PackageTags>dotnet-new;templates;installer;msi;wix;wixsharp;windows</PackageTags>
   </PropertyGroup>
   <ItemGroup>
-    <Content Include="content\**" Exclude="content\**\bin\**;content\**\obj\**" />
+    <Content Include="content\**" Exclude="content\**\bin\**;content\**\obj\**;$(_TemplateConfig)" />
   </ItemGroup>
+
+  <!-- New projects use the SDK of the same version as this package, so the default of sdkVersion is replaced when packing.
+       A task, because MSBuild changes the backslashes of a text on Linux. -->
+  <UsingTask TaskName="StampSdkVersion" TaskFactory="RoslynCodeTaskFactory" AssemblyFile="$(MSBuildToolsPath)/Microsoft.Build.Tasks.Core.dll">
+    <ParameterGroup>
+      <Source ParameterType="System.String" Required="true" />
+      <Destination ParameterType="System.String" Required="true" />
+      <SdkVersion ParameterType="System.String" Required="true" />
+    </ParameterGroup>
+    <Task>
+      <Using Namespace="System.IO" />
+      <Using Namespace="System.Text.RegularExpressions" />
+      <Code Type="Fragment" Language="cs"><![CDATA[
+        var pattern = new Regex("(?<=\"sdkVersion\": \\{[^}]*\"defaultValue\": \")[^\"]*");
+        var text = File.ReadAllText(Source);
+        if (pattern.Matches(text).Count != 1)
+            Log.LogError("The default of sdkVersion was not found in " + Source + ".");
+        else
+            File.WriteAllText(Destination, pattern.Replace(text, match => SdkVersion));
+      ]]></Code>
+    </Task>
+  </UsingTask>
+
+  <Target Name="_StampSdkVersion" BeforeTargets="_GetPackageFiles">
+    <StampSdkVersion Source="$(_TemplateConfig)" Destination="$(IntermediateOutputPath)template.json" SdkVersion="$(Version)" />
+    <ItemGroup>
+      <None Include="$(IntermediateOutputPath)template.json" Pack="true" PackagePath="content/content/installer/.template.config/template.json" />
+    </ItemGroup>
+  </Target>
 </Project>

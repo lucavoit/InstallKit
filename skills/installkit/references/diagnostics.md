@@ -12,6 +12,7 @@ Every message has the form `InstallKit : error IKxxx: ...` (or `warning`), so it
 | `IK004` | error | WiX $(InstallKitWixVersion) requires accepting its Open Source Maintenance Fee EULA (https://wixtoolset.org/osmf/) |
 | `IK005` | error | Unknown InstallKitEngine '$(InstallKitEngine)' |
 | `IK006` | error | InstallKitEngine '$(InstallKitEngine)' lists both WixSharp engines |
+| `IK007` | error | PupNet builds AppImages and Flatpaks on Linux only |
 
 ## Model, files and install events
 
@@ -129,13 +130,21 @@ Every message has the form `InstallKit : error IKxxx: ...` (or `warning`), so it
 | `IK400` | error | The plan has an MSI or bundle, but no Windows engine is configured |
 | `IK401` | error | No configured engine builds … packages, which '…' asks for |
 | `IK402` | error | … has no contact, which Linux packages require |
-| `IK403` | error | The icon '…' is missing, not a .png or .svg, or a .png larger than 256x256 |
+| `IK403` | error | The icon '…' is missing, not a .png or .svg, a .png larger than 256x256, or for an AppImage or Flatpak not a square standard size |
 | `IK404` | error | …: the main executable '…' is not in any payload |
 | `IK405` | error | …: '…' is not a usable package name |
 | `IK406` | error | … has file associations or URL protocols but no main executable to open them |
 | `IK407` | error | …: '…' is in both '…' and '…' (a Linux feature package has a file of another one; give the feature its own folder) |
 | `IK408` | error | …: '…' is not a usable command name, or the command is defined more than once |
 | `IK409` | error | …: the program '…' of the command '…' is not in any payload |
+| `IK410` | error | … has no app ID, which a Flatpak needs, or the ID is not usable (`com.contoso.MyApp`) |
+| `IK411` | error | … has no main executable, which an AppImage and a Flatpak need |
+| `IK412` | error | … needs an installed .NET runtime, which an AppImage and a Flatpak can't ask for (remove `SelfContained=false`) |
+| `IK413` | error | …: '…' is not a Flatpak permission or runtime version |
+| `IK414` | error | …: the files of '…' are not in one folder of their own, which a Flatpak needs for a feature that is not installed by default |
+| `IK420` | error | PupNet is not installed (`dotnet tool install KuiperZone.PupNet`) |
+| `IK421` | error | Building a Flatpak needs `flatpak` and `flatpak-builder` |
+| `IK422` | error | Building a Flatpak needs the Freedesktop runtime; the message has the command that installs it |
 
 ## Internal
 

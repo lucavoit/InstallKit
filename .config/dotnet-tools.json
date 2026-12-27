@@ -6,6 +6,11 @@
       "version": "6.0.2",
       "commands": [ "wix" ],
       "rollForward": false
+    },
+    "kuiperzone.pupnet": {
+      "version": "1.10.0",
+      "commands": [ "pupnet" ],
+      "rollForward": false
     }
   }
 }

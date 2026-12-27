@@ -13,7 +13,7 @@ Full documentation is in the repository's `docs/` folder (start at `docs/README.
 
 1. **Find the installer project:** a `.csproj` with `Sdk="InstallKit.Sdk/<version>"` and a `Program.cs` that calls `InstallerHost.Run(args, plan => ...)`. If there is none, create one: `dotnet new installkit -n MyApp.Installer --product "My App" --manufacturer Contoso --payload ../MyApp/MyApp.csproj`.
 2. **Change the plan in `Program.cs`** with the fluent builders (see the cheat sheet). Do not hand-write WiX XML.
-3. **Build:** `dotnet build <installer project> -p:Version=1.2.3 -p:InstallKitBuildOnBuild=true`. Building the MSI needs **Windows** and the pinned `wix` tool (`.config/dotnet-tools.json`, `dotnet tool restore`). On Linux or macOS the MSI cannot be built, so say so instead of claiming it works. Linux packages (`-p:InstallKitEngine=Nfpm`) build on Windows and Linux.
+3. **Build:** `dotnet build <installer project> -p:Version=1.2.3 -p:InstallKitBuildOnBuild=true`. Building the MSI needs **Windows** and the pinned `wix` tool (`.config/dotnet-tools.json`, `dotnet tool restore`). On Linux or macOS the MSI cannot be built, so say so instead of claiming it works. `.deb` and `.rpm` (`-p:InstallKitEngine=Nfpm`) build on Windows and Linux, AppImage and Flatpak (`-p:InstallKitEngine=PupNet`) on Linux only. See `docs/linux.md`.
 4. **Read the messages:** each `IKxxx` code says what is wrong and how to fix it. `references/diagnostics.md` lists them all.
 5. **Check the result** when a Windows machine is available: `dotnet run --project src/InstallKit.Tool -- inspect MyApp.msi` shows what the MSI installs, and `diff old.msi new.msi` shows what a change did.
 
