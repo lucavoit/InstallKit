@@ -10,6 +10,7 @@
 | `src/InstallKit.Nfpm` | Linux engine: writes an nFPM config and runs the bundled nFPM to build `.deb` and `.rpm`. |
 | `src/InstallKit.PupNet` | Linux engine: writes a PupNet config and runs the PupNet the user installed to build AppImages and Flatpaks. |
 | `src/InstallKit.Sdk` | MSBuild SDK: publishes payloads, restores the pinned `wix` tool, runs the installer program. |
+| `assets/` | Logo, wordmark and README banner (SVG sources). `icon.png` is the NuGet package icon and `banner.png` heads the README; the README links it by full URL because nuget.org does not show relative images. |
 | `templates/` | `dotnet new installkit` project template (generates the upgrade codes for you). |
 | `pipelines/` | Azure DevOps step, job and stage templates. |
 | `samples/` | A Windows service with an MSI and a bundle, plus an example `azure-pipelines.yml`, and an Avalonia app packaged for Windows and Linux. |
