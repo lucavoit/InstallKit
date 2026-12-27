@@ -1,6 +1,6 @@
 # WiX version and licence
 
-← [Engines](engines.md) · [Docs index](README.md) · [Project layout](project-layout.md) →
+← [Windows and Linux from one project](linux.md) · [Docs index](README.md) · [Project layout](project-layout.md) →
 
 InstallKit uses whichever `wix` version is pinned in `.config/dotnet-tools.json`; the default is **6.0.2**, the version WixSharp recommends. WiX extensions are pinned to the same version automatically.
 
@@ -43,4 +43,4 @@ The default is WiX 6, whose official binaries come with the Open Source Maintena
 Only WiX 7 and later are gated by `IK004`.
 
 ---
-← [Engines](engines.md) · [Docs index](README.md) · [Project layout](project-layout.md) →
+← [Windows and Linux from one project](linux.md) · [Docs index](README.md) · [Project layout](project-layout.md) →

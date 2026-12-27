@@ -1,0 +1,58 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    Linux engine: writes a config for nFPM (https://nfpm.goreleaser.com, MIT) and runs it to build .deb and .rpm packages.
+    .NET Standard 2.0, so it loads next to either WixSharp engine. The package carries the pinned nfpm programs, so
+    users install nothing; build/InstallKit.Nfpm.targets copies the right one next to the installer program.
+  -->
+  <PropertyGroup>
+    <TargetFramework>netstandard2.0</TargetFramework>
+    <RootNamespace>InstallKit.Nfpm</RootNamespace>
+    <Description>nFPM engine for InstallKit: Linux .deb and .rpm packages, built on Windows or Linux.</Description>
+    <PackageTags>installer;linux;deb;rpm;nfpm;msbuild</PackageTags>
+    <IncludeSymbols>true</IncludeSymbols>
+    <SymbolPackageFormat>snupkg</SymbolPackageFormat>
+  </PropertyGroup>
+
+  <!-- To update: change the version and take the hashes from checksums.txt of the nfpm release, then build and run update-notices.py. -->
+  <PropertyGroup>
+    <NfpmVersion>2.49.2</NfpmVersion>
+    <NfpmDir>$(MSBuildThisFileDirectory)obj/nfpm/$(NfpmVersion)/</NfpmDir>
+  </PropertyGroup>
+  <ItemGroup>
+    <NfpmArchive Include="nfpm_$(NfpmVersion)_Windows_x86_64.zip" Rid="win-x64" Program="nfpm.exe"
+                 Hash="bff0281ea31e9606b203809750309073b7a721bac09e6d866b9b917125c73aa0" />
+    <NfpmArchive Include="nfpm_$(NfpmVersion)_Linux_x86_64.tar.gz" Rid="linux-x64" Program="nfpm"
+                 Hash="494554fc9105c0bcea5c5e8e6cb9b4ac155ff5b22f27501c9e9e8d8803ca1c15" />
+  </ItemGroup>
+
+  <Target Name="DownloadNfpm" BeforeTargets="BeforeBuild;GenerateNuspec" Inputs="$(MSBuildProjectFullPath)" Outputs="$(NfpmDir)done.stamp">
+    <DownloadFile SourceUrl="https://github.com/goreleaser/nfpm/releases/download/v$(NfpmVersion)/%(NfpmArchive.Identity)"
+                  DestinationFolder="$(NfpmDir)" Retries="3" />
+    <VerifyFileHash File="$(NfpmDir)%(NfpmArchive.Identity)" Algorithm="SHA256" Hash="%(NfpmArchive.Hash)" />
+    <MakeDir Directories="$(NfpmDir)%(NfpmArchive.Rid)" />
+    <Unzip SourceFiles="$(NfpmDir)%(NfpmArchive.Identity)" DestinationFolder="$(NfpmDir)%(NfpmArchive.Rid)"
+           OverwriteReadOnlyFiles="true" Condition="'%(NfpmArchive.Extension)' == '.zip'" />
+    <!-- Windows 10 and later have tar too. Relative paths, because some tar versions read "C:" as a host name. -->
+    <Exec Command="tar -xzf ../%(NfpmArchive.Identity)" WorkingDirectory="$(NfpmDir)%(NfpmArchive.Rid)" Condition="'%(NfpmArchive.Extension)' == '.gz'" />
+    <Touch Files="$(NfpmDir)done.stamp" AlwaysCreate="true" />
+  </Target>
+
+  <ItemGroup>
+    <None Include="$(NfpmDir)win-x64/nfpm.exe" Pack="true" PackagePath="tools/win-x64/" Visible="false" />
+    <None Include="$(NfpmDir)linux-x64/nfpm" Pack="true" PackagePath="tools/linux-x64/" Visible="false" />
+    <!-- The licences of nfpm and the Go modules inside it. The name has the version, so packing fails until it is updated too. -->
+    <None Include="nfpm-$(NfpmVersion)-notices.txt" Pack="true" PackagePath="tools/" />
+    <None Include="build/InstallKit.Nfpm.targets" Pack="true" PackagePath="build/" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Inside this repo, projects that reference this one get the program for the build machine copied to their output. -->
+    <None Update="$(NfpmDir)win-x64/nfpm.exe" Condition="'$(OS)' == 'Windows_NT'" Link="nfpm/nfpm.exe" CopyToOutputDirectory="PreserveNewest" />
+    <None Update="$(NfpmDir)linux-x64/nfpm" Condition="'$(OS)' != 'Windows_NT'" Link="nfpm/nfpm" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\InstallKit.Abstractions\InstallKit.Abstractions.csproj" />
+    <InternalsVisibleTo Include="InstallKit.Nfpm.Tests" />
+  </ItemGroup>
+</Project>

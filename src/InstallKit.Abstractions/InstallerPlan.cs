@@ -9,6 +9,9 @@ namespace InstallKit
         readonly List<MsiDefinition> msis = new List<MsiDefinition>();
         readonly List<BundleDefinition> bundles = new List<BundleDefinition>();
 
+        readonly List<AppDefinition> apps = new List<AppDefinition>();
+        readonly List<LinuxPackageDefinition> linuxPackages = new List<LinuxPackageDefinition>();
+
         public InstallerPlan(InstallerContext context) => Context = context;
 
         public InstallerContext Context { get; }
@@ -16,6 +19,39 @@ namespace InstallKit
         public IReadOnlyList<MsiDefinition> Msis => msis;
 
         public IReadOnlyList<BundleDefinition> Bundles => bundles;
+
+        public IReadOnlyList<LinuxPackageDefinition> LinuxPackages => linuxPackages;
+
+        /// <summary>
+        /// Adds an application, described once for every platform. The engines of the project decide what is built from it.
+        /// </summary>
+        public AppDefinition App(AppBuilder builder)
+        {
+            var app = (builder ?? throw new ArgumentNullException(nameof(builder))).Build(Context);
+            apps.Add(app);
+            return app;
+        }
+
+        /// <summary>Turns every app into the packages the configured engines can build.</summary>
+        internal void ExpandApps(bool windows, bool linux)
+        {
+            foreach (var app in apps)
+            {
+                if (windows)
+                    msis.Add(app.Msi);
+                if (linux)
+                    linuxPackages.Add(app.Linux);
+            }
+            apps.Clear();
+        }
+
+        /// <summary>Adds a Linux package, built once per format.</summary>
+        public LinuxPackageDefinition Linux(LinuxPackageBuilder builder)
+        {
+            var package = (builder ?? throw new ArgumentNullException(nameof(builder))).Build();
+            linuxPackages.Add(package);
+            return package;
+        }
 
         /// <summary>Signs every built MSI and bundle with your own signer (overrides InstallKitSignCommand).</summary>
         public InstallerPlan UseSigner(IFileSigner signer)

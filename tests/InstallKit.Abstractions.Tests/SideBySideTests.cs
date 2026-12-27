@@ -186,7 +186,7 @@ public class SideBySideTests
         Assert.Equal(new[] { "My App 3.5" }, engine.Built);
     }
 
-    sealed class RecordingEngine : IInstallerEngine
+    sealed class RecordingEngine : IWindowsEngine
     {
         public System.Collections.Generic.List<string> Built { get; } = new();
 

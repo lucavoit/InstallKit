@@ -17,7 +17,7 @@ namespace InstallKit.WixSharp
     /// InstallKit.WixSharp (.NET Framework, WixSharp_wix4) and InstallKit.WixSharp.Core (.NET 10, WixSharp.Core,
     /// INSTALLKIT_CORE defined). Keep engine differences inside #if blocks in this file.
     /// </summary>
-    public sealed class WixSharpEngine : IInstallerEngine
+    public sealed class WixSharpEngine : IWindowsEngine
     {
         const string InstallDirId = "INSTALLDIR";
 

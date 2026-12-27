@@ -158,4 +158,26 @@ public class SdkTargetsTests : IDisposable
         Assert.True(exit == 0, output);
         Assert.DoesNotContain("IK311", output);
     }
+
+    [Theory]
+    [InlineData("WixSharp", true)]
+    [InlineData("WixSharp%3BNfpm", true)]
+    [InlineData("WixSharpCore%3B Nfpm", true)]
+    [InlineData("Nfpm", true)]
+    [InlineData("WixSharp%3BWixSharpCore", false)]
+    [InlineData("WixSharp%3BNfmp", false)]
+    public void Engines_can_be_listed(string engines, bool valid)
+    {
+        var (exit, output) = Msbuild(Project("engines"), "-t:_InstallKitCheckEngine", $"-p:InstallKitEngine={engines}");
+
+        Assert.True((exit == 0) == valid, output);
+    }
+
+    [Fact]
+    public void Linux_packages_are_not_held_to_the_msi_version_limits()
+    {
+        var (exit, output) = Msbuild(Project("linux"), "-t:_InstallKitCheckVersion", "-p:InstallKitEngine=Nfpm", "-p:InstallKitVersion=0.0.70000");
+
+        Assert.True(exit == 0, output);
+    }
 }
