@@ -121,8 +121,8 @@ jobs:
           $icon = [System.Drawing.Icon]::new((Get-ChildItem samples/HelloDesktop.Installer/obj -Recurse -Filter icon.ico | Select-Object -First 1).FullName)
           if ($icon.Width -ne 256) { throw "The generated icon is $($icon.Width) pixels wide." }
           $exe = "$env:ProgramFiles\Contoso\Hello Desktop\HelloDesktop.exe"
-          $p = Start-Process msiexec.exe -ArgumentList "/i `"$msi`" /qn" -Wait -PassThru
-          if ($p.ExitCode -ne 0 -or -not (Test-Path $exe)) { throw "Install failed with $($p.ExitCode)." }
+          $p = Start-Process msiexec.exe -ArgumentList "/i `"$msi`" /qn /l*v install.log" -Wait -PassThru
+          if ($p.ExitCode -ne 0 -or -not (Test-Path $exe)) { Get-Content install.log -Tail 60; throw "Install failed with $($p.ExitCode)." }
           $folder = Split-Path $exe
           $text = (& "$folder\tools\hello.exe" show "$folder\guide\Welcome.hello") -join ' '
           if ($text -notmatch 'Welcome') { throw "The command-line tool or the default feature is missing." }

@@ -362,7 +362,8 @@ public class MsiEngineTests
 
         var launches = wxs.All("Launch").ToList();
         Assert.Contains(launches, l => A(l, "Condition") == "Installed OR (VersionNT64)");
-        Assert.Contains(launches, l => A(l, "Condition") == "Installed OR (WindowsBuild >= 19041)");
+        Assert.Contains(launches, l => A(l, "Condition") == "Installed OR (INSTALLKIT_WINDOWS_BUILD >= 19041)");
+        Assert.Contains(wxs.All("RegistrySearch"), r => A(r, "Name") == "CurrentBuildNumber");
         Assert.Contains(launches, l => A(l, "Condition") == "MYPROP = 1" && A(l, "Message") == "Set MYPROP.");
         // The classic UI needs no .NET Framework, so nothing is added on its own.
         Assert.DoesNotContain(launches, l => (A(l, "Condition") ?? "").Contains("INSTALLKIT_NETFX_RELEASE"));

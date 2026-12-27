@@ -28,7 +28,7 @@ public class RequirementsTests
             .Requirements(r => r.Requires64Bit().RequiresWindows(19041).LaunchCondition("MYPROP = 1", "Set MYPROP."))
             .Build();
 
-        Assert.Equal(new[] { "Installed OR (VersionNT64)", "Installed OR (WindowsBuild >= 19041)", "MYPROP = 1" }, msi.LaunchConditions.Select(c => c.Condition));
+        Assert.Equal(new[] { "Installed OR (VersionNT64)", "Installed OR (INSTALLKIT_WINDOWS_BUILD >= 19041)", "MYPROP = 1" }, msi.LaunchConditions.Select(c => c.Condition));
         Assert.All(msi.LaunchConditions, c => Assert.False(string.IsNullOrWhiteSpace(c.Message)));
         Assert.Single(new MsiDefinition("App").AddLaunchCondition("VersionNT64", "64-bit").LaunchConditions);
     }

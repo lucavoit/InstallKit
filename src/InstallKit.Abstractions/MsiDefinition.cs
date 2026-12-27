@@ -330,7 +330,7 @@ namespace InstallKit
         /// The condition is checked on uninstall and repair too, so combine it with <c>Installed OR (...)</c> when a product that is
         /// already installed must stay removable.
         /// </summary>
-        /// <param name="condition">An MSI condition such as <c>VersionNT64</c> or <c>WindowsBuild &gt;= 19041</c>.</param>
+        /// <param name="condition">An MSI condition such as <c>VersionNT64</c>.</param>
         /// <param name="message">What the user sees when the condition is false.</param>
         public MsiDefinition AddLaunchCondition(string condition, string message)
         {

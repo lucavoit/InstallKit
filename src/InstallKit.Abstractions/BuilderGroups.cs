@@ -353,7 +353,8 @@ namespace InstallKit
         /// </summary>
         public RequirementsBuilder RequiresWindows(int minimumBuild, string? message = null)
         {
-            _msi.AddLaunchCondition(LaunchConditionDefaults.UnlessInstalled($"WindowsBuild >= {minimumBuild}"),
+            _msi.AddPropertySearch(RequirementConditions.WindowsBuildSearch());
+            _msi.AddLaunchCondition(RequirementConditions.WindowsBuildCondition(minimumBuild),
                 message ?? $"This product needs Windows build {minimumBuild} or later. Update Windows and run the setup again.");
             return this;
         }
