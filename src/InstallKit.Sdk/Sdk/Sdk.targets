@@ -362,6 +362,25 @@
            Text="The version '$(InstallKitVersion)' does not fit an MSI version: major and minor can be at most 255 and the build number at most 65535 (here $(_IkMajor).$(_IkMinor).$(_IkBuild)). A counter such as a pipeline build id or a date such as 20241114 can exceed that. Keep the counter in the revision field (1.2.0.123, which MSI ignores when comparing) and bump the build number with each release, or fold the counter into the minor and build fields." />
   </Target>
 
+  <!-- The version properties of the command line, such as -p:Version=1.2.3, as arguments for another dotnet process. -->
+  <UsingTask TaskName="InstallKitVersionArguments" TaskFactory="RoslynCodeTaskFactory" AssemblyFile="$(MSBuildToolsPath)/Microsoft.Build.Tasks.Core.dll">
+    <ParameterGroup>
+      <Arguments ParameterType="System.String" Output="true" />
+    </ParameterGroup>
+    <Task>
+      <Code Type="Fragment" Language="cs"><![CDATA[
+        Arguments = "";
+        var given = ((Microsoft.Build.Framework.IBuildEngine6)BuildEngine).GetGlobalProperties();
+        foreach (var name in new[] { "Version", "VersionPrefix", "VersionSuffix", "AssemblyVersion", "FileVersion", "InformationalVersion" })
+        {
+            string value;
+            if (given.TryGetValue(name, out value) && value.Length > 0)
+                Arguments += " \"-p:" + name + "=" + value + "\"";
+        }
+      ]]></Code>
+    </Task>
+  </UsingTask>
+
   <!-- One entry per payload and platform. The Windows one keeps the name and properties of the item. The others are
        "<Name>@linux-x64", "<Name>@osx-arm64" and "<Name>@osx-x64". They take the same properties with their own runtime identifier, so an app
        is listed once. -->
@@ -397,8 +416,11 @@
 
     <!-- The same app for a second platform, in its own process: MSBuild keeps the restore result of the first platform in memory
          for the whole build and would fail with NETSDK1047. -->
+    <InstallKitVersionArguments>
+      <Output TaskParameter="Arguments" PropertyName="_InstallKitVersionArguments" />
+    </InstallKitVersionArguments>
     <Exec Condition="'%(_InstallKitPayload.Runtime)' != ''"
-          Command="dotnet publish &quot;%(_InstallKitPayload.FullPath)&quot; -nologo &quot;-p:Configuration=$(Configuration);PublishDir=%(PublishDir);%(PublishProperties)&quot;" />
+          Command="dotnet publish &quot;%(_InstallKitPayload.FullPath)&quot; -nologo &quot;-p:Configuration=$(Configuration);PublishDir=%(PublishDir);%(PublishProperties)&quot;$(_InstallKitVersionArguments)" />
 
     <WriteLinesToFile File="$(InstallKitPayloadManifest)" Overwrite="true"
                       Lines="@(_InstallKitPayload->'%(Name)=%(PublishDir)')" />

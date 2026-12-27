@@ -20,6 +20,7 @@ install "$package"
 [ -x /usr/lib/hello-desktop/HelloDesktop ] || fail "the program is not executable"
 [ -f /usr/share/pixmaps/hello-desktop.png ] || fail "the icon is missing"
 desktop-file-validate /usr/share/applications/hello-desktop.desktop
+hello show /usr/lib/hello-desktop/guide/Welcome.hello | grep -q Welcome || fail "the command-line tool or the default feature is missing"
 
 echo hello > /tmp/test.hello
 # gio reads the MIME database itself; xdg-mime needs a helper program that a minimal Fedora doesn't have.
@@ -40,6 +41,7 @@ class=$(xprop -name "Hello Desktop" WM_CLASS)
 wanted=$(sed -n 's/^StartupWMClass=//p' /usr/share/applications/hello-desktop.desktop)
 [[ "$class" == *"\"$wanted\""* ]] || fail "the window class is '$class', the menu entry says '$wanted'"
 kill $app
+grep -q "Opened: test.hello" /tmp/hello.log || { cat /tmp/hello.log; fail "the app did not open the file"; }
 
 example=/usr/lib/hello-desktop/examples/first.hello
 [ ! -e "$example" ] || fail "a feature that is off by default is in the main package"

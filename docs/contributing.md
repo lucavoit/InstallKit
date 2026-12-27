@@ -2,7 +2,7 @@
 
 ← [Project layout](project-layout.md) · [Docs index](README.md) · [QA](qa.md) →
 
-Issues and pull requests are welcome. Please open an issue first for larger changes. [CI](../.github/workflows/ci.yml) runs on every pull request and push to `main`: unit tests, packing, both sample installers and the end-to-end QA. Run the unit tests locally with:
+Issues and pull requests are welcome. Please open an issue first for larger changes. [CI](../.github/workflows/ci.yml) runs on every pull request and push to `main`: unit tests, packing, the sample installers on Windows, Linux and macOS, and the end-to-end QA. Run the unit tests locally with:
 
 ```bash
 dotnet test tests/InstallKit.Abstractions.Tests -c Release    # model, builders, validation, analyzers

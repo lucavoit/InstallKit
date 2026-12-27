@@ -123,6 +123,11 @@ jobs:
           $exe = "$env:ProgramFiles\Contoso\Hello Desktop\HelloDesktop.exe"
           $p = Start-Process msiexec.exe -ArgumentList "/i `"$msi`" /qn" -Wait -PassThru
           if ($p.ExitCode -ne 0 -or -not (Test-Path $exe)) { throw "Install failed with $($p.ExitCode)." }
+          $folder = Split-Path $exe
+          $text = (& "$folder\tools\hello.exe" show "$folder\guide\Welcome.hello") -join ' '
+          if ($text -notmatch 'Welcome') { throw "The command-line tool or the default feature is missing." }
+          if (Test-Path "$folder\examples") { throw "A feature that is off by default was installed." }
+          if ([Environment]::GetEnvironmentVariable('Path', 'Machine') -notlike "*$folder\tools*") { throw "The tools folder is not in PATH." }
           $p = Start-Process msiexec.exe -ArgumentList "/x `"$msi`" /qn" -Wait -PassThru
           if ($p.ExitCode -ne 0 -or (Test-Path $exe)) { throw "Uninstall failed with $($p.ExitCode)." }
 

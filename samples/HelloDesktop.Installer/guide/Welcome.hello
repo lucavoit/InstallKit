@@ -1,0 +1,8 @@
+Welcome to Hello Desktop.
+
+This document came with the installer: the feature "Guide" is installed by default.
+
+Try this:
+- Save a note and open it with a double click.
+- Open the link hello-desktop://new?text=Hi+there in your browser.
+- On Windows and Linux, type: hello new note.hello "From the terminal"

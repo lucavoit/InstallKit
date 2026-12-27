@@ -38,17 +38,23 @@ verify
 plutil -lint "$app/Contents/Info.plist"
 [ "$(lipo -archs "$app/Contents/MacOS/HelloDesktop")" = arm64 ] || fail "wrong architecture"
 [ "$(stat -f '%Su:%Sg %Lp' "$app/Contents/MacOS/HelloDesktop.dll")" = "root:wheel 644" ] || fail "wrong owner or permissions"
-sips -g pixelWidth "$app/Contents/Resources/AppIcon.icns" | grep -q 'pixelWidth: 256' || fail "macOS can't read the icon"
+sips -g pixelWidth "$app/Contents/Resources/AppIcon.icns" | grep -q 'pixelWidth: 1024' || fail "macOS can't read the icon"
 
 # Opens the file through its file type, not by naming the app.
 echo hello > "$work/test.hello"
 opened=
-for _ in 1 2 3 4 5; do open "$work/test.hello" && opened=1 && break; sleep 2; done
+for _ in 1 2 3 4 5; do open --stdout "$work/log" "$work/test.hello" && opened=1 && break; sleep 2; done
 [ -n "$opened" ] || fail "no app opens .hello files"
 sleep 10
 pgrep -x HelloDesktop >/dev/null || fail "the app did not start or crashed"
 [ -z "$shots" ] || { mkdir -p "$shots"; screencapture -x "$shots/hello-desktop.png" || true; }
+# Reads what the running app says it opened.
+said() { for _ in 1 2 3 4 5 6 7 8 9 10; do grep -q "Opened: $1" "$work/log" && return; sleep 1; done; cat "$work/log"; fail "the app did not open: $1"; }
+said test.hello
+open "hello-desktop://new?text=Hi"
+said "From a link"
 pkill -x HelloDesktop
+"$app/Contents/MacOS/tools/hello" show "$app/Contents/MacOS/guide/Welcome.hello" | grep -q Welcome || fail "the command-line tool or the default feature is missing"
 
 # Ticks the checkbox, as a user would.
 cat > "$work/changes.plist" <<XML

@@ -16,9 +16,12 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <!-- Listed once: published for win-x64, and again for the systems of the other engines. -->
+    <!-- Each is listed once: published for win-x64, and again for the systems of the other engines. -->
     <InstallerPayload Include="..\HelloDesktop\HelloDesktop.csproj"
                       PublishProperties="RuntimeIdentifier=win-x64;SelfContained=true" />
+    <!-- One small file, because it is published without the parts of .NET that it doesn't use. -->
+    <InstallerPayload Include="..\HelloDesktop.Cli\HelloDesktop.Cli.csproj"
+                      PublishProperties="RuntimeIdentifier=win-x64;SelfContained=true;PublishSingleFile=true;PublishTrimmed=true" />
   </ItemGroup>
 
   <ItemGroup>

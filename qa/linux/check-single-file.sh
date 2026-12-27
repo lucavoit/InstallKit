@@ -33,7 +33,7 @@ check_window() {
 
 check_desktop_file() {
   desktop-file-validate "$1"
-  grep -q '^MimeType=application/x-hello-desktop-hello;$' "$1" || fail "$1 has no file type"
+  grep -q '^MimeType=application/x-hello-desktop-hello;x-scheme-handler/hello-desktop;$' "$1" || fail "$1 has no file type or link"
 }
 
 echo hello > "$work/test.hello"
@@ -59,6 +59,7 @@ if [ "$only" != appimage ]; then
   permissions=$(flatpak info --user --show-permissions $id)
   [[ "$permissions" == *x11* && "$permissions" != *network* ]] || fail "the Flatpak has other permissions: $permissions"
   check_window flatpak run --user $id
+  flatpak run --user --command=hello $id show /app/bin/_app/guide/Welcome.hello | grep -q Welcome || fail "the command-line tool or the default feature is missing"
   example=/app/bin/_app/examples/first.hello
   has_example() { flatpak run --user --command=test $id -f $example; }
   ! has_example || fail "a feature that is off by default is in the Flatpak"

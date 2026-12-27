@@ -1,23 +1,25 @@
 ---
 name: installkit
-description: Write, extend and debug Windows installers (MSI and setup.exe bundles) with InstallKit, a C# fluent API and MSBuild SDK on top of WixSharp and WiX. Use when a project has an InstallKit.Sdk installer project or `InstallerHost.Run`, or when someone wants an MSI, services, shortcuts, install-time C# handlers, prerequisites, signing or an Azure DevOps installer pipeline with C# and `dotnet build`. Also use for .deb and .rpm packages from the same project, and to explain or fix IKxxx build messages.
+description: Write, extend and debug installers for Windows (MSI, setup.exe), Linux (.deb, .rpm, AppImage, Flatpak) and macOS (.pkg) with InstallKit, a C# fluent API and MSBuild SDK on top of WixSharp, nFPM, PupNet and Apple's tools. Use when a project has an InstallKit.Sdk installer project or `InstallerHost.Run`, or when someone wants an MSI, services, shortcuts, install-time C# handlers, prerequisites, signing or an Azure DevOps installer pipeline with C# and `dotnet build`. Also use to package one .NET app for several systems, to sign and notarize it for macOS, and to explain or fix IKxxx build messages.
 ---
 
 # InstallKit
 
-InstallKit describes a Windows installer as C# (`MsiBuilder`, `BundleBuilder`) in a small installer project that uses the `InstallKit.Sdk` MSBuild SDK. `dotnet build` publishes the payload projects, validates the plan (errors look like `InstallKit : error IK101: ...`), and builds the MSI and optional `setup.exe` bundle with WiX.
+InstallKit describes an installer as C# (`AppBuilder` for several systems, `MsiBuilder` and `BundleBuilder` for Windows only) in a small installer project that uses the `InstallKit.Sdk` MSBuild SDK. `dotnet build` publishes the payload projects, validates the plan (errors look like `InstallKit : error IK101: ...`), and runs the packaging tools of the chosen engines (`docs/engines.md`).
 
 Full documentation is in the repository's `docs/` folder (start at `docs/README.md`). Read the page for the feature you touch before writing code; this skill is the map and the list of mistakes to avoid.
 
 ## Workflow
 
-1. **Find the installer project:** a `.csproj` with `Sdk="InstallKit.Sdk/<version>"` and a `Program.cs` that calls `InstallerHost.Run(args, plan => ...)`. If there is none, create one: `dotnet new installkit -n MyApp.Installer --product "My App" --manufacturer Contoso --payload ../MyApp/MyApp.csproj`.
+1. **Find the installer project:** a `.csproj` with `Sdk="InstallKit.Sdk/<version>"` and a `Program.cs` that calls `InstallerHost.Run(args, plan => ...)`. If there is none, create one: `dotnet new installkit -n MyApp.Installer --product "My App" --manufacturer Contoso --payload ../MyApp/MyApp.csproj`. For more systems than Windows add `--crossPlatform --appId com.contoso.MyApp --email support@contoso.com`.
 2. **Change the plan in `Program.cs`** with the fluent builders (see the cheat sheet). Do not hand-write WiX XML.
 3. **Build:** `dotnet build <installer project> -p:Version=1.2.3 -p:InstallKitBuildOnBuild=true`. Building the MSI needs **Windows** and the pinned `wix` tool (`.config/dotnet-tools.json`, `dotnet tool restore`). On Linux or macOS the MSI cannot be built, so say so instead of claiming it works. `.deb` and `.rpm` (`-p:InstallKitEngine=Nfpm`) build on Windows and Linux, AppImage and Flatpak (`-p:InstallKitEngine=PupNet`) on Linux only, and macOS `.pkg` installers (`-p:InstallKitEngine=PkgBuild`) on a Mac only. See `docs/linux.md` and `docs/macos.md`.
 4. **Read the messages:** each `IKxxx` code says what is wrong and how to fix it. `references/diagnostics.md` lists them all.
 5. **Check the result** when a Windows machine is available: `dotnet run --project src/InstallKit.Tool -- inspect MyApp.msi` shows what the MSI installs, and `diff old.msi new.msi` shows what a change did.
 
 ## Skeleton
+
+Windows only. For several systems, start from `samples/HelloDesktop.Installer/Program.cs`, a complete example.
 
 ```csharp
 using InstallKit;
@@ -65,7 +67,7 @@ Scalar settings are generated `WithX(...)` methods (`WithManufacturer`, `WithUpg
 
 Bundles: `Prerequisites(p => ...)` (`NetFramework`, `VcRedist`, `DotNetRuntime`, `WebView2`), `Packages(k => ...)` (`Msi`, `Exe`), `Appearance(...)` (`docs/bundles.md`, `docs/prerequisites.md`).
 
-Windows and Linux: `plan.App(AppBuilder.Create(...))` holds the shared settings once, `.Windows(w => ...)` and `.Linux(l => ...)` the rest, and `<InstallKitEngine>WixSharp;Nfpm</InstallKitEngine>` builds the MSI, `.deb` and `.rpm`. List each `<InstallerPayload>` once; the SDK publishes it for both. `.Feature(...)` on the `AppBuilder` is a checkbox in the MSI; on Linux, default features are in the main package and the others are packages of their own (`docs/linux.md`). macOS: `.WithAppId("com.contoso.MyApp")` on the `AppBuilder` is required, `.Mac(m => ...)` has the rest, and the user signs with their own Apple certificates (`docs/macos.md`).
+Several systems: `plan.App(AppBuilder.Create(...))` holds the shared settings once, `.Windows(w => ...)` and `.Linux(l => ...)` the rest, and `<InstallKitEngine>WixSharp;Nfpm</InstallKitEngine>` builds the MSI, `.deb` and `.rpm`. List each `<InstallerPayload>` once; the SDK publishes it for both. `.Feature(...)` on the `AppBuilder` is a checkbox in the MSI; on Linux, default features are in the main package and the others are packages of their own (`docs/linux.md`). macOS: `.WithAppId("com.contoso.MyApp")` on the `AppBuilder` is required, `.Mac(m => ...)` has the rest, and the user signs with their own Apple certificates (`docs/macos.md`).
 
 ## Rules that prevent the usual mistakes
 

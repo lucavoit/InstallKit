@@ -11,6 +11,7 @@ MsiBuilder.Create("My App")
         .UrlProtocol("myapp", "My App link"));                           // myapp://... starts MyApp.exe "myapp://..."
 ```
 
+- **Every system:** with `plan.App`, call `.FileAssociation(...)` and `.UrlProtocol(...)` on the `AppBuilder` itself. [Linux](linux.md) passes the file or link as an argument, as Windows does; [macOS](macos.md#settings) tells the running app instead. The rest of this page is about Windows.
 - **Program:** defaults to `MainExecutable`; pass a path relative to the install directory to use another one. It must be in a payload (`IK121`), and one of the two must be given (`IK192`).
 - **ProgId:** defaults to the output file name plus the extension (`MyApp.foo`); the fourth argument of `FileAssociation` sets it.
 - **What it writes:** plain registry values under `HKEY_CLASSES_ROOT` (the extension's default value, the ProgId with an icon and an `open` command), so uninstall removes them like any other value.

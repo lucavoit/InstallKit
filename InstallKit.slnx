@@ -11,6 +11,7 @@
     <Project Path="src/InstallKit.Tool/InstallKit.Tool.csproj" />
   </Folder>
   <Folder Name="/samples/">
+    <Project Path="samples/HelloDesktop.Cli/HelloDesktop.Cli.csproj" />
     <Project Path="samples/HelloDesktop/HelloDesktop.csproj" />
     <Project Path="samples/HelloDesktop.Installer/HelloDesktop.Installer.csproj" />
     <Project Path="samples/HelloService/HelloService.csproj" />

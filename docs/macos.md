@@ -36,7 +36,7 @@ You get one installer per kind of Mac: `my-app-1.2.3-arm64.pkg` for Apple Silico
 - **Oldest macOS:** 12.0, the oldest that programs made with .NET 10 start on. Microsoft may support fewer versions. Change it with `.WithMinimumSystemVersion("14.0")`.
 - **Texts in `Info.plist`:** `.WithInfoPlistValue("NSCameraUsageDescription", "Scans codes.")`. macOS stops an app that uses the camera, the microphone and the like without one.
 - **Version:** macOS allows only numbers, so `1.2.3-rc1` is `1.2.3` for macOS. The file name keeps the suffix.
-- **Opened files and links:** macOS doesn't pass them as arguments. It tells the running app. In Avalonia, handle `IActivatableLifetime.Activated`, as `samples/HelloDesktop` does.
+- **Opened files and links:** macOS doesn't pass them as arguments. It tells the running app. In Avalonia, handle `IActivatableLifetime.Activated`, as [`samples/HelloDesktop`](../samples/HelloDesktop/Program.cs) does.
 
 ## Optional features
 
@@ -45,7 +45,7 @@ You get one installer per kind of Mac: `my-app-1.2.3-arm64.pkg` for Apple Silico
 | Installed by default | Part of the app; it can't be left out | Beside the main executable |
 | Not installed by default | An unticked checkbox | `/Library/Application Support/com.contoso.MyApp/` |
 
-**Your app must look in that second folder** for a feature that is off by default. The files can't go into the app: that would break its signature. A feature's own folder is kept, so `.Directory("samples", "samples")` ends up in `/Library/Application Support/com.contoso.MyApp/samples/`. An upgrade ticks the features that are already installed.
+**Your app must look in that second folder** for a feature that is off by default. The files can't go into the app: that would break its signature. A feature's own folder is kept, so `.Directory("samples", "samples")` ends up in `/Library/Application Support/com.contoso.MyApp/samples/`. [`InstalledFiles.cs`](../samples/HelloDesktop/InstalledFiles.cs) in the sample looks in both places. An upgrade ticks the features that are already installed.
 
 ## Signing and notarization
 
@@ -66,7 +66,7 @@ Without a signature from Apple's programme, macOS blocks a downloaded installer 
 
 Set the first two without the third to sign without notarizing. With none, the app gets a signature without an identity, which is enough to test it on your own Mac.
 
-On GitHub Actions, keep the certificates as secrets and put them in a temporary keychain first:
+On GitHub Actions, keep the certificates as secrets and put them in a temporary keychain first. This step is part of the [example release workflow](../samples/HelloDesktop.Installer/github-actions.yml):
 
 ```yaml
 - name: Import the Apple certificates
@@ -96,7 +96,7 @@ macOS has no uninstaller. Users drag the app to the Trash. The files of features
 
 ## Not supported yet
 
-`.dmg` images, one installer for both kinds of Mac, a licence page, background services, install scripts, commands for the terminal, automatic updates and the Mac App Store. `.Windows(...)` settings such as services have no effect here.
+`.dmg` images, one installer for both kinds of Mac, a licence page, background services, install scripts, commands for the terminal (a second program is only inside the app), automatic updates and the Mac App Store. `.Windows(...)` settings such as services have no effect here.
 
 The app, the installer description and the unsigned parts stay in `obj/.../installkit/pkgbuild/` for review.
 

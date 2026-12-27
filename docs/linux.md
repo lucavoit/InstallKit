@@ -46,7 +46,7 @@ On the command line a list needs `%3B` instead of `;`: `-p:InstallKitEngine=WixS
 - **Bundles:** `plan.App(...)` returns the MSI as `app.Msi`, to chain into a `plan.Bundle(...)`. Bundles need a Windows engine.
 - **Existing projects:** `plan.Msi(...)` works as before. `plan.Linux(LinuxPackageBuilder.Create(...))` adds a package that exists only on Linux.
 
-The same definition also builds a `.pkg` on a Mac, see [macOS installers](macos.md). `samples/HelloDesktop.Installer` is a complete Avalonia example.
+The same definition also builds a `.pkg` on a Mac, see [macOS installers](macos.md). [Hello Desktop](../samples/HelloDesktop.Installer/README.md) is a complete Avalonia example for all three systems.
 
 ## What the `.deb` and `.rpm` contain
 

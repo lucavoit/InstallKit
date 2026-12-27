@@ -1,9 +1,22 @@
 <Project Sdk="InstallKit.Sdk/INSTALLKIT_SDK_VERSION">
   <PropertyGroup>
+<!--#if (crossPlatform) -->
+    <!-- Each system's tools make its own packages, so build the project once on each. The MSI engine is WixSharp (.NET Framework, all
+         features) or WixSharpCore (.NET 10, preview). -->
+    <InstallKitEngine Condition="'$(OS)' == 'Windows_NT'">INSTALLKIT_ENGINE;Nfpm</InstallKitEngine>
+    <InstallKitEngine Condition="$([MSBuild]::IsOSPlatform('Linux'))">PupNet</InstallKitEngine>
+    <InstallKitEngine Condition="$([MSBuild]::IsOSPlatform('OSX'))">PkgBuild</InstallKitEngine>
+<!--#else -->
     <!-- WixSharp (.NET Framework, all features) or WixSharpCore (.NET 10, preview) -->
     <InstallKitEngine>INSTALLKIT_ENGINE</InstallKitEngine>
+<!--#endif -->
   </PropertyGroup>
   <ItemGroup>
+<!--#if (crossPlatform) -->
+    <!-- Published for each system. RuntimeIdentifier is the one for the MSI. -->
+    <InstallerPayload Include="..\MyApp\MyApp.csproj" PublishProperties="RuntimeIdentifier=win-x64;SelfContained=true" />
+<!--#else -->
     <InstallerPayload Include="..\MyApp\MyApp.csproj" />
+<!--#endif -->
   </ItemGroup>
 </Project>

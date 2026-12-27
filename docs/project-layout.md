@@ -12,11 +12,11 @@
 | `src/InstallKit.PkgBuild` | macOS engine: makes a `.app`, signs it, and runs Apple's tools to build a `.pkg`. |
 | `src/InstallKit.Sdk` | MSBuild SDK: publishes payloads, restores the pinned `wix` tool, runs the installer program. |
 | `assets/` | Logo, wordmark and README banner (SVG sources). `icon.png` is the NuGet package icon and `banner.png` heads the README; the README links it by full URL because nuget.org does not show relative images. |
-| `templates/` | `dotnet new installkit` project template (generates the upgrade codes for you). |
-| `pipelines/` | Azure DevOps step, job and stage templates. |
-| `samples/` | A Windows service with an MSI and a bundle, plus an example `azure-pipelines.yml`, and an Avalonia app packaged for Windows, Linux and macOS. |
+| `templates/` | `dotnet new installkit` project template for Windows, or for all three systems with `--crossPlatform` (generates the upgrade codes for you). |
+| `pipelines/` | Azure DevOps step, job and stage templates for Windows installers. |
+| `samples/` | A Windows service with an MSI and a bundle, plus an example `azure-pipelines.yml`, and [Hello Desktop](../samples/HelloDesktop.Installer/README.md), an Avalonia app and a command-line tool packaged for Windows, Linux and macOS, with an example GitHub Actions workflow. |
 | `tests/` | Unit tests for the model, version handling and validation. |
-| `qa/` | End-to-end QA: a demo installer that uses most features, plus Pester tests that install, upgrade, repair and uninstall it on a Windows agent. |
+| `qa/` | End-to-end QA: a demo installer that uses most features, plus Pester tests that install, upgrade, repair and uninstall it on a Windows agent. `qa/linux` and `qa/macos` install and start the sample there. |
 
 ---
 ← [WiX version and licence](wix-licence.md) · [Docs index](README.md) · [Contributing](contributing.md) →

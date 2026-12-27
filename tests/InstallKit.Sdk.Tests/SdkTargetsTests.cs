@@ -209,18 +209,18 @@ public class SdkTargetsTests : IDisposable
         File.WriteAllText(Path.Combine(Path.GetDirectoryName(project)!, "x.csproj"), """
             <Project>
               <Target Name="Restore" />
-              <Target Name="Publish"><WriteLinesToFile File="$(PublishDir)rid.txt" Lines="$(RuntimeIdentifier) $(SelfContained)" /></Target>
+              <Target Name="Publish"><WriteLinesToFile File="$(PublishDir)rid.txt" Lines="$(RuntimeIdentifier) $(SelfContained) $(Version)" /></Target>
             </Project>
             """);
 
-        var (exit, output) = Msbuild(project, "-t:InstallKitPublishPayloads", $"-p:InstallKitEngine={engines}");
+        var (exit, output) = Msbuild(project, "-t:InstallKitPublishPayloads", $"-p:InstallKitEngine={engines}", "-p:Version=1.2.3-rc1");
         Assert.True(exit == 0, output);
 
         var manifest = Directory.GetFiles(Path.GetDirectoryName(project)!, "payloads.txt", SearchOption.AllDirectories);
         var entries = File.ReadAllLines(Assert.Single(manifest)).Select(l => l.Split('=')).ToDictionary(p => p[0], p => p[1]);
         Assert.Equal(runtimes.Split(' ').Select(r => "x@" + r), entries.Keys);
         foreach (var entry in entries)
-            Assert.Equal(entry.Key.Substring(2) + " true", File.ReadAllText(Path.Combine(entry.Value.Replace('\\', '/'), "rid.txt")).Trim());
+            Assert.Equal(entry.Key.Substring(2) + " true 1.2.3-rc1", File.ReadAllText(Path.Combine(entry.Value.Replace('\\', '/'), "rid.txt")).Trim());
     }
 
     [Fact]

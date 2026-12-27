@@ -1,0 +1,110 @@
+# Example release workflow: copy it to .github/workflows/ in your repository. It builds the project once on each system, because each
+# system's tools make its own packages, and attaches all of them to a GitHub release when you push a tag such as v1.2.3.
+#
+# Needs .config/dotnet-tools.json with wix and KuiperZone.PupNet. Every secret is optional: without them the packages are not signed.
+name: Release
+
+on:
+  push:
+    tags: [ 'v*' ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  PROJECT: src/HelloDesktop.Installer
+
+jobs:
+  package:
+    name: Packages (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ windows-latest, ubuntu-latest, macos-latest ]
+    env:
+      # Your Apple Developer account, see docs/macos.md: both certificates in one .p12 as base64, and an App Store Connect API key.
+      APPLE_CERTIFICATES: ${{ secrets.APPLE_CERTIFICATES_P12 }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.x
+
+      - name: Get the version from the tag
+        shell: bash
+        run: |
+          if [ "$GITHUB_REF_TYPE" = tag ]; then version=${GITHUB_REF_NAME#v}; else version=0.0.$GITHUB_RUN_NUMBER; fi
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+
+      - name: Restore wix
+        if: runner.os == 'Windows'
+        run: dotnet tool restore
+
+      - name: Install the Flatpak tools
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y flatpak flatpak-builder
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0   # Ubuntu blocks the sandbox of flatpak-builder otherwise
+          flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
+          flatpak install --user -y --noninteractive flathub org.freedesktop.Platform//26.08 org.freedesktop.Sdk//26.08
+
+      - name: Import the Apple certificates
+        if: runner.os == 'macOS' && env.APPLE_CERTIFICATES != ''
+        env:
+          PASSWORD: ${{ secrets.APPLE_CERTIFICATES_PASSWORD }}
+          NOTARY_KEY: ${{ secrets.APPLE_NOTARY_KEY }}
+          NOTARY_KEY_ID: ${{ vars.APPLE_NOTARY_KEY_ID }}
+          NOTARY_ISSUER: ${{ vars.APPLE_NOTARY_ISSUER }}
+          APP_IDENTITY: ${{ vars.APPLE_APP_IDENTITY }}               # Developer ID Application: Contoso (TEAMID)
+          INSTALLER_IDENTITY: ${{ vars.APPLE_INSTALLER_IDENTITY }}   # Developer ID Installer: Contoso (TEAMID)
+        run: |
+          cd "$RUNNER_TEMP"
+          echo "$APPLE_CERTIFICATES" | base64 --decode > certificates.p12
+          echo "$NOTARY_KEY" > notary.p8
+          security create-keychain -p temporary build.keychain
+          security set-keychain-settings build.keychain
+          security unlock-keychain -p temporary build.keychain
+          security import certificates.p12 -k build.keychain -P "$PASSWORD" -T /usr/bin/codesign -T /usr/bin/productbuild
+          security set-key-partition-list -S apple-tool:,apple: -s -k temporary build.keychain > /dev/null
+          security list-keychains -d user -s build.keychain login.keychain
+          xcrun notarytool store-credentials release --key notary.p8 --key-id "$NOTARY_KEY_ID" --issuer "$NOTARY_ISSUER"
+          rm certificates.p12 notary.p8
+          {
+            echo "INSTALLKIT_MAC_APP_IDENTITY=$APP_IDENTITY"
+            echo "INSTALLKIT_MAC_INSTALLER_IDENTITY=$INSTALLER_IDENTITY"
+            echo "INSTALLKIT_MAC_NOTARY_PROFILE=release"
+          } >> "$GITHUB_ENV"
+
+      # To sign the MSI, set INSTALLKIT_SIGN_COMMAND, see docs/signing.md.
+      - name: Build the packages
+        shell: bash
+        run: dotnet build "$PROJECT" -c Release -p:Version=$VERSION -p:InstallKitBuildOnBuild=true
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: packages-${{ runner.os }}
+          path: ${{ env.PROJECT }}/bin/installer/Release/*
+          if-no-files-found: error
+
+  release:
+    name: GitHub release
+    needs: package
+    if: github.ref_type == 'tag'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: packages-*
+          path: packages
+          merge-multiple: true
+
+      - name: Create the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" packages/* --repo "$GITHUB_REPOSITORY" --title "$GITHUB_REF_NAME" --generate-notes

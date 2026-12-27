@@ -4,12 +4,14 @@ Technical documentation, one topic per page. Every page has previous/next links;
 
 ## Start here
 
-- [Getting started](getting-started.md): Install the template, pin WiX and build your first MSI.
+- [Getting started](getting-started.md): Install the template, and build your first installer for one system or all three.
 - [Builders](builders.md): The fluent builders and their groups.
 - [Using your own build output](own-build-output.md): Build an installer from files your pipeline already produced.
 - [How it works](how-it-works.md): What `dotnet build` does, MSBuild properties and the raw WixSharp escape hatch.
 
 ## Describe the installer
+
+With `plan.App`, content, [optional features](optional-features.md), [file associations and URL protocols](file-associations.md) work on every system. The other pages here are about Windows installers; their settings go in `.Windows(...)`. For the other systems see [Linux](linux.md) and [macOS](macos.md).
 
 - [Custom actions](custom-actions.md): C# code that runs on the target machine during install.
 - [Registry](registry.md): Registry values.
@@ -36,10 +38,10 @@ Technical documentation, one topic per page. Every page has previous/next links;
 
 ## Ship it
 
-- [Azure DevOps](azure-devops.md): Pipeline templates.
+- [Azure DevOps](azure-devops.md): Pipeline templates for Windows installers.
 - [What target machines need](target-machines.md): What must be on the machine that runs the installer.
-- [Engines](engines.md): WixSharp and WixSharp.Core engines.
-- [Windows and Linux from one project](linux.md): One app definition for an MSI, a `.deb` and an `.rpm`.
+- [Engines](engines.md): The five engines, what each builds and where it runs.
+- [Windows and Linux from one project](linux.md): One app definition for an MSI, `.deb`, `.rpm`, AppImage and Flatpak.
 - [macOS installers](macos.md): The same app definition as a `.pkg`, signed with your own Apple certificates.
 - [WiX version and licence](wix-licence.md): Pinned WiX version, OSMF and EULA.
 
